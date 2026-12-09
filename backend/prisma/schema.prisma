@@ -1,0 +1,13 @@
+// Prisma schema for the School Fee Management API.
+// The connection URL lives in prisma.config.ts (read from DATABASE_URL).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
