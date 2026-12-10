@@ -3,6 +3,11 @@ export interface JwtPayload {
   email: string;
 }
 
+export interface AuthenticatedAdmin {
+  id: string;
+  email: string;
+}
+
 export interface AdminProfile {
   id: string;
   name: string;

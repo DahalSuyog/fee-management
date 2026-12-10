@@ -2,24 +2,21 @@ import {
   Body,
   Controller,
   Get,
-  Headers,
   HttpCode,
   HttpStatus,
   Post,
-  UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service.js';
-import { JwtPayload } from './auth.types.js';
+import type { AuthenticatedAdmin } from './auth.types.js';
+import { CurrentAdmin } from './decorators/current-admin.decorator.js';
+import { Public } from './decorators/public.decorator.js';
 import { LoginDto } from './dto/login.dto.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private readonly authService: AuthService,
-    private readonly jwt: JwtService,
-  ) {}
+  constructor(private readonly authService: AuthService) {}
 
+  @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto) {
@@ -27,16 +24,7 @@ export class AuthController {
   }
 
   @Get('me')
-  async me(@Headers('authorization') authorization?: string) {
-    const token = authorization?.replace(/^Bearer\s+/i, '');
-    if (!token) throw new UnauthorizedException();
-
-    let payload: JwtPayload;
-    try {
-      payload = await this.jwt.verifyAsync<JwtPayload>(token);
-    } catch {
-      throw new UnauthorizedException('Invalid or expired token');
-    }
-    return this.authService.getProfile(payload.sub);
+  me(@CurrentAdmin() admin: AuthenticatedAdmin) {
+    return this.authService.getProfile(admin.id);
   }
 }
