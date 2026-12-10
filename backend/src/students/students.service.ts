@@ -5,8 +5,10 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { toMoney } from '../common/utils/money.js';
+import { paginate, paginationArgs } from '../common/utils/paginate.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateStudentDto } from './dto/create-student.dto.js';
+import { ListStudentsQueryDto } from './dto/list-students-query.dto.js';
 import { UpdateStudentDto } from './dto/update-student.dto.js';
 
 const MAX_CODE_ATTEMPTS = 5;
@@ -15,8 +17,38 @@ const MAX_CODE_ATTEMPTS = 5;
 export class StudentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.student.findMany({ orderBy: { createdAt: 'desc' } });
+  async findAll(query: ListStudentsQueryDto) {
+    const { page, limit, search, className, status } = query;
+    const where: Prisma.StudentWhereInput = {
+      ...(className && { className }),
+      ...(status && { status }),
+      ...(search && { AND: this.searchTerms(search) }),
+    };
+
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.student.findMany({
+        where,
+        orderBy: { studentCode: 'asc' },
+        ...paginationArgs(page, limit),
+      }),
+      this.prisma.student.count({ where }),
+    ]);
+    return paginate(data, total, page, limit);
+  }
+
+  /** Every word must match the name, the code or the guardian phone. */
+  private searchTerms(search: string): Prisma.StudentWhereInput[] {
+    return search
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((term) => ({
+        OR: [
+          { firstName: { contains: term, mode: 'insensitive' } },
+          { lastName: { contains: term, mode: 'insensitive' } },
+          { studentCode: { contains: term, mode: 'insensitive' } },
+          { guardianPhone: { contains: term } },
+        ],
+      }));
   }
 
   async findOne(id: string) {
