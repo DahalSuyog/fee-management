@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { toMoney } from '../common/utils/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -63,6 +67,14 @@ export class StudentsService {
 
   async remove(id: string) {
     await this.ensureExists(id);
+    const invoiceCount = await this.prisma.invoice.count({
+      where: { studentId: id },
+    });
+    if (invoiceCount > 0) {
+      throw new ConflictException(
+        `This student has ${invoiceCount} invoice(s) and cannot be deleted. Set the student to INACTIVE instead.`,
+      );
+    }
     await this.prisma.student.delete({ where: { id } });
   }
 
