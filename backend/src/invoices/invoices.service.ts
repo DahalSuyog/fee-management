@@ -12,6 +12,9 @@ import { parseDateOnly } from '../common/validators/is-date-only.validator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 
+// Arbitrary key for the Postgres advisory lock that serialises invoice numbers.
+const INVOICE_NUMBER_LOCK = 724_001;
+
 @Injectable()
 export class InvoicesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -49,18 +52,20 @@ export class InvoicesService {
       new Prisma.Decimal(0),
     );
 
-    const invoiceNumber = await this.nextInvoiceNumber(issueDate);
-    return this.prisma.invoice.create({
-      data: {
-        invoiceNumber,
-        studentId: dto.studentId,
-        issueDate,
-        dueDate,
-        notes: dto.notes,
-        totalAmount,
-        items: { create: items },
-      },
-      include: { items: true },
+    return this.prisma.$transaction(async (tx) => {
+      const invoiceNumber = await this.nextInvoiceNumber(tx, issueDate);
+      return tx.invoice.create({
+        data: {
+          invoiceNumber,
+          studentId: dto.studentId,
+          issueDate,
+          dueDate,
+          notes: dto.notes,
+          totalAmount,
+          items: { create: items },
+        },
+        include: { items: true },
+      });
     });
   }
 
@@ -97,11 +102,25 @@ export class InvoicesService {
     return byId;
   }
 
-  private async nextInvoiceNumber(issueDate: Date) {
+  /**
+   * Next number in the INV-<year>-0001 sequence. Runs inside the create
+   * transaction and holds an advisory lock until it commits, so two invoices
+   * created at the same moment can't get the same number.
+   */
+  private async nextInvoiceNumber(
+    tx: Prisma.TransactionClient,
+    issueDate: Date,
+  ): Promise<string> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${INVOICE_NUMBER_LOCK})`;
+
     const year = issueDate.getUTCFullYear();
-    const count = await this.prisma.invoice.count({
-      where: { invoiceNumber: { startsWith: `INV-${year}-` } },
-    });
-    return `INV-${year}-${String(count + 1).padStart(4, '0')}`;
+    const prefix = `INV-${year}-`;
+    const [row] = await tx.$queryRaw<{ max: number | null }[]>`
+      SELECT MAX(CAST(SUBSTRING("invoiceNumber" FROM ${prefix.length + 1}::int) AS INTEGER)) AS max
+      FROM invoices
+      WHERE "invoiceNumber" ~ ${`^${prefix}[0-9]+$`}
+    `;
+    const next = (row?.max ?? 0) + 1;
+    return `${prefix}${String(next).padStart(4, '0')}`;
   }
 }
