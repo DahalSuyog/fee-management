@@ -8,11 +8,13 @@ import {
   Prisma,
   StudentStatus,
 } from '../generated/prisma/client.js';
+import { sumMoney } from '../common/utils/money.js';
 import { paginate, paginationArgs } from '../common/utils/paginate.js';
 import { parseDateOnly } from '../common/validators/is-date-only.validator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { ListInvoicesQueryDto } from './dto/list-invoices-query.dto.js';
+import { toInvoiceResponse } from './invoice.mapper.js';
 
 // Arbitrary key for the Postgres advisory lock that serialises invoice numbers.
 const INVOICE_NUMBER_LOCK = 724_001;
@@ -48,7 +50,7 @@ export class InvoicesService {
       this.prisma.invoice.count({ where }),
     ]);
     return paginate(
-      invoices.map((invoice) => this.withBalance(invoice)),
+      invoices.map((invoice) => toInvoiceResponse(invoice)),
       total,
       page,
       limit,
@@ -68,7 +70,7 @@ export class InvoicesService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return this.withBalance(invoice);
+    return toInvoiceResponse(invoice);
   }
 
   async findByStudent(studentId: string) {
@@ -82,7 +84,7 @@ export class InvoicesService {
       where: { studentId },
       orderBy: [{ issueDate: 'desc' }, { invoiceNumber: 'desc' }],
     });
-    return invoices.map((invoice) => this.withBalance(invoice));
+    return invoices.map((invoice) => toInvoiceResponse(invoice));
   }
 
   async create(dto: CreateInvoiceDto) {
@@ -113,12 +115,9 @@ export class InvoicesService {
     });
 
     // The total always comes from the items, never from the client.
-    const totalAmount = items.reduce(
-      (sum, item) => sum.plus(item.amount),
-      new Prisma.Decimal(0),
-    );
+    const totalAmount = sumMoney(items.map((item) => item.amount));
 
-    return this.prisma.$transaction(async (tx) => {
+    const invoice = await this.prisma.$transaction(async (tx) => {
       const invoiceNumber = await this.nextInvoiceNumber(tx, issueDate);
       return tx.invoice.create({
         data: {
@@ -133,6 +132,7 @@ export class InvoicesService {
         include: { items: true },
       });
     });
+    return toInvoiceResponse(invoice);
   }
 
   /** Every word must match the invoice number or the student's name/code. */
@@ -150,15 +150,6 @@ export class InvoicesService {
           },
         ],
       }));
-  }
-
-  private withBalance<
-    T extends { totalAmount: Prisma.Decimal; paidAmount: Prisma.Decimal },
-  >(invoice: T) {
-    return {
-      ...invoice,
-      balance: invoice.totalAmount.minus(invoice.paidAmount),
-    };
   }
 
   private async ensureStudentCanBeInvoiced(studentId: string) {
