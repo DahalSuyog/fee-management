@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
 import { FeeCategoriesModule } from './fee-categories/fee-categories.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { InvoicesModule } from './invoices/invoices.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { StudentsModule } from './students/students.module.js';
 
@@ -17,6 +18,7 @@ import { StudentsModule } from './students/students.module.js';
     AuthModule,
     StudentsModule,
     FeeCategoriesModule,
+    InvoicesModule,
   ],
   controllers: [AppController],
   providers: [
