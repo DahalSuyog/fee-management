@@ -46,6 +46,14 @@ export class FeeCategoriesService {
 
   async remove(id: string) {
     await this.getOrThrow(id);
+    const usageCount = await this.prisma.invoiceItem.count({
+      where: { feeCategoryId: id },
+    });
+    if (usageCount > 0) {
+      throw new ConflictException(
+        `This fee category is used on ${usageCount} invoice item(s) and cannot be deleted. Deactivate it instead.`,
+      );
+    }
     await this.prisma.feeCategory.delete({ where: { id } });
   }
 
