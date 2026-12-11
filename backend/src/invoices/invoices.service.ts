@@ -8,16 +8,52 @@ import {
   Prisma,
   StudentStatus,
 } from '../generated/prisma/client.js';
+import { paginate, paginationArgs } from '../common/utils/paginate.js';
 import { parseDateOnly } from '../common/validators/is-date-only.validator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
+import { ListInvoicesQueryDto } from './dto/list-invoices-query.dto.js';
 
 // Arbitrary key for the Postgres advisory lock that serialises invoice numbers.
 const INVOICE_NUMBER_LOCK = 724_001;
 
+const studentSummarySelect = {
+  id: true,
+  studentCode: true,
+  firstName: true,
+  lastName: true,
+  className: true,
+  section: true,
+} satisfies Prisma.StudentSelect;
+
 @Injectable()
 export class InvoicesService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async findAll(query: ListInvoicesQueryDto) {
+    const { page, limit, status, studentId, search } = query;
+    const where: Prisma.InvoiceWhereInput = {
+      ...(status && { status }),
+      ...(studentId && { studentId }),
+      ...(search && { AND: this.searchTerms(search) }),
+    };
+
+    const [invoices, total] = await this.prisma.$transaction([
+      this.prisma.invoice.findMany({
+        where,
+        include: { student: { select: studentSummarySelect } },
+        orderBy: [{ createdAt: 'desc' }, { invoiceNumber: 'desc' }],
+        ...paginationArgs(page, limit),
+      }),
+      this.prisma.invoice.count({ where }),
+    ]);
+    return paginate(
+      invoices.map((invoice) => this.withBalance(invoice)),
+      total,
+      page,
+      limit,
+    );
+  }
 
   async create(dto: CreateInvoiceDto) {
     const issueDate = parseDateOnly(dto.issueDate);
@@ -67,6 +103,32 @@ export class InvoicesService {
         include: { items: true },
       });
     });
+  }
+
+  /** Every word must match the invoice number or the student's name/code. */
+  private searchTerms(search: string): Prisma.InvoiceWhereInput[] {
+    return search
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((term) => ({
+        OR: [
+          { invoiceNumber: { contains: term, mode: 'insensitive' } },
+          { student: { firstName: { contains: term, mode: 'insensitive' } } },
+          { student: { lastName: { contains: term, mode: 'insensitive' } } },
+          {
+            student: { studentCode: { contains: term, mode: 'insensitive' } },
+          },
+        ],
+      }));
+  }
+
+  private withBalance<
+    T extends { totalAmount: Prisma.Decimal; paidAmount: Prisma.Decimal },
+  >(invoice: T) {
+    return {
+      ...invoice,
+      balance: invoice.totalAmount.minus(invoice.paidAmount),
+    };
   }
 
   private async ensureStudentCanBeInvoiced(studentId: string) {
