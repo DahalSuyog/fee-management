@@ -15,13 +15,17 @@ import {
 import { CreateStudentDto } from './dto/create-student.dto.js';
 import { ListStudentsQueryDto } from './dto/list-students-query.dto.js';
 import { UpdateStudentDto } from './dto/update-student.dto.js';
+import { InvoicesService } from '../invoices/invoices.service.js';
 import { StudentsService } from './students.service.js';
 
 @ApiTags('Students')
 @ApiBearerAuth()
 @Controller('students')
 export class StudentsController {
-  constructor(private readonly studentsService: StudentsService) {}
+  constructor(
+    private readonly studentsService: StudentsService,
+    private readonly invoicesService: InvoicesService,
+  ) {}
 
   @Get()
   findAll(@Query() query: ListStudentsQueryDto) {
@@ -31,6 +35,11 @@ export class StudentsController {
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.findOne(id);
+  }
+
+  @Get(':id/invoices')
+  findInvoices(@Param('id', ParseUUIDPipe) id: string) {
+    return this.invoicesService.findByStudent(id);
   }
 
   @Post()

@@ -55,6 +55,36 @@ export class InvoicesService {
     );
   }
 
+  async findOne(id: string) {
+    const invoice = await this.prisma.invoice.findUnique({
+      where: { id },
+      include: {
+        student: { select: studentSummarySelect },
+        items: {
+          include: { feeCategory: { select: { id: true, name: true } } },
+          orderBy: { description: 'asc' },
+        },
+        payments: { orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }] },
+      },
+    });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    return this.withBalance(invoice);
+  }
+
+  async findByStudent(studentId: string) {
+    const student = await this.prisma.student.findUnique({
+      where: { id: studentId },
+      select: { id: true },
+    });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const invoices = await this.prisma.invoice.findMany({
+      where: { studentId },
+      orderBy: [{ issueDate: 'desc' }, { invoiceNumber: 'desc' }],
+    });
+    return invoices.map((invoice) => this.withBalance(invoice));
+  }
+
   async create(dto: CreateInvoiceDto) {
     const issueDate = parseDateOnly(dto.issueDate);
     const dueDate = parseDateOnly(dto.dueDate);
