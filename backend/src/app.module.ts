@@ -5,6 +5,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
+import { FeeCategoriesModule } from './fee-categories/fee-categories.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { StudentsModule } from './students/students.module.js';
@@ -15,6 +16,7 @@ import { StudentsModule } from './students/students.module.js';
     PrismaModule,
     AuthModule,
     StudentsModule,
+    FeeCategoriesModule,
   ],
   controllers: [AppController],
   providers: [
