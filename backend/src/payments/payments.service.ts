@@ -19,44 +19,55 @@ import { toPaymentResponse } from './payment.mapper.js';
 export class PaymentsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Records a payment in one transaction: lock and re-read the invoice,
+   * validate the amount against the current balance, save the payment and
+   * update paidAmount + status. Two payments on the same invoice at the same
+   * time are applied one after the other, so they can't overpay it together.
+   */
   async create(invoiceId: string, dto: CreatePaymentDto) {
-    const invoice = await this.prisma.invoice.findUnique({
-      where: { id: invoiceId },
-    });
-    if (!invoice) throw new NotFoundException('Invoice not found');
-    if (invoice.status === InvoiceStatus.PAID) {
-      throw new BadRequestException(
-        `Invoice ${invoice.invoiceNumber} is already fully paid`,
+    return this.prisma.$transaction(async (tx) => {
+      // Row lock held until the transaction ends.
+      await tx.$executeRaw`SELECT id FROM invoices WHERE id = ${invoiceId}::uuid FOR UPDATE`;
+      const invoice = await tx.invoice.findUnique({
+        where: { id: invoiceId },
+      });
+      if (!invoice) throw new NotFoundException('Invoice not found');
+      if (invoice.status === InvoiceStatus.PAID) {
+        throw new BadRequestException(
+          `Invoice ${invoice.invoiceNumber} is already fully paid`,
+        );
+      }
+      validatePaymentAmount(
+        dto.amount,
+        calculateBalance(invoice.totalAmount, invoice.paidAmount),
       );
-    }
-    validatePaymentAmount(
-      dto.amount,
-      calculateBalance(invoice.totalAmount, invoice.paidAmount),
-    );
 
-    const payment = await this.prisma.payment.create({
-      data: {
-        invoiceId,
-        amount: dto.amount,
-        method: dto.method,
-        reference: dto.reference,
-        note: dto.note,
-        paidAt: dto.paidAt ? parseDateOnly(dto.paidAt) : today(),
-      },
-    });
-    const paidAmount = invoice.paidAmount.plus(payment.amount);
-    const updated = await this.prisma.invoice.update({
-      where: { id: invoiceId },
-      data: {
-        paidAmount,
-        status: calculateInvoiceStatus(invoice.totalAmount, paidAmount),
-      },
-    });
+      const payment = await tx.payment.create({
+        data: {
+          invoiceId,
+          amount: dto.amount,
+          method: dto.method,
+          reference: dto.reference,
+          note: dto.note,
+          paidAt: dto.paidAt ? parseDateOnly(dto.paidAt) : today(),
+        },
+      });
 
-    return {
-      payment: toPaymentResponse(payment),
-      invoice: toInvoiceResponse(updated),
-    };
+      const paidAmount = invoice.paidAmount.plus(payment.amount);
+      const updated = await tx.invoice.update({
+        where: { id: invoiceId },
+        data: {
+          paidAmount,
+          status: calculateInvoiceStatus(invoice.totalAmount, paidAmount),
+        },
+      });
+
+      return {
+        payment: toPaymentResponse(payment),
+        invoice: toInvoiceResponse(updated),
+      };
+    });
   }
 }
 
