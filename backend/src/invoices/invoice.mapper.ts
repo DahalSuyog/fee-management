@@ -1,5 +1,6 @@
 import { Prisma } from '../generated/prisma/client.js';
 import { toMoney } from '../common/utils/money.js';
+import { calculateBalance } from '../payments/payment.logic.js';
 
 interface MoneyFields {
   totalAmount: Prisma.Decimal;
@@ -42,7 +43,7 @@ export function toInvoiceResponse<
     ...rest,
     totalAmount: toMoney(invoice.totalAmount),
     paidAmount: toMoney(invoice.paidAmount),
-    balance: toMoney(invoice.totalAmount.minus(invoice.paidAmount)),
+    balance: toMoney(calculateBalance(invoice.totalAmount, invoice.paidAmount)),
     ...(items && { items: items.map(withMoneyAmount) }),
     ...(payments && { payments: payments.map(withMoneyAmount) }),
   } as InvoiceResponse<T>;

@@ -3,6 +3,7 @@ import { parseDateOnly } from '../common/validators/is-date-only.validator.js';
 import { toInvoiceResponse } from '../invoices/invoice.mapper.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePaymentDto } from './dto/create-payment.dto.js';
+import { calculateInvoiceStatus } from './payment.logic.js';
 import { toPaymentResponse } from './payment.mapper.js';
 
 @Injectable()
@@ -25,9 +26,13 @@ export class PaymentsService {
         paidAt: dto.paidAt ? parseDateOnly(dto.paidAt) : today(),
       },
     });
+    const paidAmount = invoice.paidAmount.plus(payment.amount);
     const updated = await this.prisma.invoice.update({
       where: { id: invoiceId },
-      data: { paidAmount: { increment: payment.amount } },
+      data: {
+        paidAmount,
+        status: calculateInvoiceStatus(invoice.totalAmount, paidAmount),
+      },
     });
 
     return {
