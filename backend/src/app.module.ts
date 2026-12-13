@@ -5,6 +5,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { FeeCategoriesModule } from './fee-categories/fee-categories.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { InvoicesModule } from './invoices/invoices.module.js';
@@ -21,6 +22,7 @@ import { StudentsModule } from './students/students.module.js';
     FeeCategoriesModule,
     InvoicesModule,
     PaymentsModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [
