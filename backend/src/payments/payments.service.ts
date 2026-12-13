@@ -1,9 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InvoiceStatus } from '../generated/prisma/client.js';
 import { parseDateOnly } from '../common/validators/is-date-only.validator.js';
 import { toInvoiceResponse } from '../invoices/invoice.mapper.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePaymentDto } from './dto/create-payment.dto.js';
-import { calculateInvoiceStatus } from './payment.logic.js';
+import {
+  calculateBalance,
+  calculateInvoiceStatus,
+  validatePaymentAmount,
+} from './payment.logic.js';
 import { toPaymentResponse } from './payment.mapper.js';
 
 @Injectable()
@@ -15,6 +24,15 @@ export class PaymentsService {
       where: { id: invoiceId },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
+    if (invoice.status === InvoiceStatus.PAID) {
+      throw new BadRequestException(
+        `Invoice ${invoice.invoiceNumber} is already fully paid`,
+      );
+    }
+    validatePaymentAmount(
+      dto.amount,
+      calculateBalance(invoice.totalAmount, invoice.paidAmount),
+    );
 
     const payment = await this.prisma.payment.create({
       data: {
