@@ -16,6 +16,7 @@ import { CreateStudentDto } from './dto/create-student.dto.js';
 import { ListStudentsQueryDto } from './dto/list-students-query.dto.js';
 import { UpdateStudentDto } from './dto/update-student.dto.js';
 import { InvoicesService } from '../invoices/invoices.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import { StudentsService } from './students.service.js';
 
 @ApiTags('Students')
@@ -25,6 +26,7 @@ export class StudentsController {
   constructor(
     private readonly studentsService: StudentsService,
     private readonly invoicesService: InvoicesService,
+    private readonly paymentsService: PaymentsService,
   ) {}
 
   @Get()
@@ -40,6 +42,11 @@ export class StudentsController {
   @Get(':id/invoices')
   findInvoices(@Param('id', ParseUUIDPipe) id: string) {
     return this.invoicesService.findByStudent(id);
+  }
+
+  @Get(':id/payments')
+  findPayments(@Param('id', ParseUUIDPipe) id: string) {
+    return this.paymentsService.findByStudent(id);
   }
 
   @Post()
