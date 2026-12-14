@@ -26,6 +26,13 @@ export function todayISO(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/** The date `days` from `iso` (YYYY-MM-DD), as YYYY-MM-DD. */
+export function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export function fullName(person: { firstName: string; lastName: string }) {
   return `${person.firstName} ${person.lastName}`;
 }
