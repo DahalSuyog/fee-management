@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
+import { LoadingState } from "@/components/ui/states";
 import { useAuth } from "@/lib/auth-context";
 
 /** Every page in this group needs a logged-in admin. */
@@ -17,8 +18,8 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
 
   if (loading || !admin) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
-        Checking your session...
+      <div className="flex min-h-screen items-center justify-center">
+        <LoadingState label="Checking your session..." />
       </div>
     );
   }

@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { StudentForm } from "@/components/students/student-form";
 import { Card } from "@/components/ui/card";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import type { Student } from "@/lib/types";
 import { useApiData } from "@/lib/use-api";
@@ -11,10 +12,14 @@ import { useApiData } from "@/lib/use-api";
 export default function EditStudentPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { data: student, error } = useApiData<Student>(`/students/${id}`);
+  const {
+    data: student,
+    error,
+    reload,
+  } = useApiData<Student>(`/students/${id}`);
 
-  if (error) return <p className="text-sm text-red-600">{error}</p>;
-  if (!student) return <p className="text-sm text-slate-500">Loading...</p>;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+  if (!student) return <LoadingState label="Loading student..." />;
 
   return (
     <>

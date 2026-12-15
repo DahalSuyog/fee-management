@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PaymentsTable } from "@/components/payments-table";
 import { StatusBadge } from "@/components/status-badge";
 import { Card } from "@/components/ui/card";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { Table, Td, Th } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { formatDate, formatMoney, fullName } from "@/lib/format";
@@ -25,8 +26,8 @@ export default function InvoiceDetailPage() {
     reload,
   } = useApiData<InvoiceDetail>(`/invoices/${id}`);
 
-  if (error) return <p className="text-sm text-red-600">{error}</p>;
-  if (!invoice) return <p className="text-sm text-slate-500">Loading...</p>;
+  if (error && !invoice) return <ErrorState message={error} onRetry={reload} />;
+  if (!invoice) return <LoadingState label="Loading invoice..." />;
 
   async function recordPayment(input: PaymentInput) {
     await api<RecordPaymentResponse>(`/invoices/${id}/payments`, {
@@ -118,9 +119,10 @@ export default function InvoiceDetailPage() {
 
           <Card title="Payment history">
             {invoice.payments.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-slate-500">
-                No payments recorded yet.
-              </p>
+              <EmptyState
+                title="No payments recorded yet"
+                description="Use the form to record the first payment."
+              />
             ) : (
               <PaymentsTable payments={invoice.payments} />
             )}

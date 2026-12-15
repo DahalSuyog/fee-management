@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { api, withQuery } from "@/lib/api";
 import { addDays, formatMoney, fullName, todayISO } from "@/lib/format";
 import { fromCents, toCents } from "@/lib/money";
@@ -27,7 +28,7 @@ interface ItemRow {
 
 export default function NewInvoicePage() {
   return (
-    <Suspense>
+    <Suspense fallback={<LoadingState />}>
       <NewInvoiceForm />
     </Suspense>
   );
@@ -36,12 +37,18 @@ export default function NewInvoicePage() {
 function NewInvoiceForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const { data: students } = useApiData<Paginated<Student>>(
+  const {
+    data: students,
+    error: studentsError,
+    reload: reloadStudents,
+  } = useApiData<Paginated<Student>>(
     withQuery("/students", { status: "ACTIVE", limit: 100 }),
   );
-  const { data: categories } = useApiData<FeeCategory[]>(
-    "/fee-categories?active=true",
-  );
+  const {
+    data: categories,
+    error: categoriesError,
+    reload: reloadCategories,
+  } = useApiData<FeeCategory[]>("/fee-categories?active=true");
 
   const today = todayISO();
   const [studentId, setStudentId] = useState(params.get("studentId") ?? "");
@@ -115,12 +122,61 @@ function NewInvoiceForm() {
     }
   }
 
+  const header = (
+    <PageHeader
+      title="New invoice"
+      description="The total is calculated from the items."
+    />
+  );
+
+  const loadError = studentsError ?? categoriesError;
+  if (loadError) {
+    return (
+      <>
+        {header}
+        <ErrorState
+          message={loadError}
+          onRetry={() => {
+            reloadStudents();
+            reloadCategories();
+          }}
+        />
+      </>
+    );
+  }
+  if (!students || !categories) {
+    return (
+      <>
+        {header}
+        <LoadingState label="Loading students and fee categories..." />
+      </>
+    );
+  }
+  if (students.data.length === 0 || categories.length === 0) {
+    return (
+      <>
+        {header}
+        <Card>
+          <EmptyState
+            title={
+              students.data.length === 0
+                ? "There are no active students to invoice"
+                : "There are no active fee categories"
+            }
+            description={
+              students.data.length === 0
+                ? "Add a student, or set an existing one back to ACTIVE."
+                : "Create or activate a fee category first."
+            }
+          />
+        </Card>
+      </>
+    );
+  }
+
   return (
     <>
-      <PageHeader
-        title="New invoice"
-        description="The total is calculated from the items."
-      />
+      {header}
 
       <form onSubmit={handleSubmit} className="max-w-4xl space-y-6">
         {error && (
@@ -140,7 +196,7 @@ function NewInvoiceForm() {
                   onChange={(e) => setStudentId(e.target.value)}
                 >
                   <option value="">Select a student</option>
-                  {students?.data.map((student) => (
+                  {students.data.map((student) => (
                     <option key={student.id} value={student.id}>
                       {student.studentCode} - {fullName(student)} (
                       {student.className})
@@ -205,7 +261,7 @@ function NewInvoiceForm() {
                       onChange={(e) => chooseCategory(item.key, e.target.value)}
                     >
                       <option value="">Select a category</option>
-                      {categories?.map((c) => (
+                      {categories.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>

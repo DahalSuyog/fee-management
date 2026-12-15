@@ -7,6 +7,12 @@ import { StatusBadge } from "@/components/status-badge";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form";
 import { Pagination } from "@/components/ui/pagination";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Spinner,
+} from "@/components/ui/states";
 import { Table, Td, Th } from "@/components/ui/table";
 import { withQuery } from "@/lib/api";
 import { CLASS_OPTIONS } from "@/lib/constants";
@@ -32,7 +38,7 @@ export default function StudentsPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data, error, loading } = useApiData<Paginated<Student>>(
+  const { data, error, loading, reload } = useApiData<Paginated<Student>>(
     withQuery("/students", {
       search,
       className,
@@ -92,14 +98,24 @@ export default function StudentsPage() {
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>
           </Select>
+          {loading && data && <Spinner className="h-5 w-5 self-center" />}
         </div>
 
-        {error && <p className="p-4 text-sm text-red-600">{error}</p>}
-        {!data && loading && (
-          <p className="p-4 text-sm text-slate-500">Loading...</p>
+        {error && <ErrorState message={error} onRetry={reload} />}
+        {!data && loading && <LoadingState label="Loading students..." />}
+
+        {data && data.data.length === 0 && (
+          <EmptyState
+            title="No students found"
+            description={
+              search || className || status
+                ? "Try a different search or filter."
+                : "Add your first student to get started."
+            }
+          />
         )}
 
-        {data && (
+        {data && data.data.length > 0 && (
           <>
             <Table>
               <thead>

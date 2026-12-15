@@ -8,6 +8,12 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form";
 import { Pagination } from "@/components/ui/pagination";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Spinner,
+} from "@/components/ui/states";
 import { withQuery } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import {
@@ -22,7 +28,7 @@ const PAGE_SIZE = 10;
 
 export default function InvoicesPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<LoadingState />}>
       <InvoicesList />
     </Suspense>
   );
@@ -48,7 +54,7 @@ function InvoicesList() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data, error, loading } = useApiData<Paginated<Invoice>>(
+  const { data, error, loading, reload } = useApiData<Paginated<Invoice>>(
     withQuery("/invoices", { status, search, page, limit: PAGE_SIZE }),
   );
 
@@ -91,13 +97,22 @@ function InvoicesList() {
               </option>
             ))}
           </Select>
+          {loading && data && <Spinner className="h-5 w-5 self-center" />}
         </div>
 
-        {error && <p className="p-4 text-sm text-red-600">{error}</p>}
-        {!data && loading && (
-          <p className="p-4 text-sm text-slate-500">Loading...</p>
+        {error && <ErrorState message={error} onRetry={reload} />}
+        {!data && loading && <LoadingState label="Loading invoices..." />}
+        {data && data.data.length === 0 && (
+          <EmptyState
+            title="No invoices found"
+            description={
+              search || status
+                ? "Try a different search or status."
+                : "Create an invoice to bill a student."
+            }
+          />
         )}
-        {data && (
+        {data && data.data.length > 0 && (
           <>
             <InvoicesTable invoices={data.data} showStudent />
             <Pagination meta={data.meta} onPageChange={setPage} />

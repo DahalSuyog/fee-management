@@ -9,6 +9,7 @@ import { PaymentsTable } from "@/components/payments-table";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { formatMoney, fullName } from "@/lib/format";
 import type { Invoice, Payment, StudentDetail } from "@/lib/types";
@@ -17,13 +18,17 @@ import { useApiData } from "@/lib/use-api";
 export default function StudentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { data: student, error } = useApiData<StudentDetail>(`/students/${id}`);
+  const {
+    data: student,
+    error,
+    reload,
+  } = useApiData<StudentDetail>(`/students/${id}`);
   const { data: invoices } = useApiData<Invoice[]>(`/students/${id}/invoices`);
   const { data: payments } = useApiData<Payment[]>(`/students/${id}/payments`);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  if (error) return <p className="text-sm text-red-600">{error}</p>;
-  if (!student) return <p className="text-sm text-slate-500">Loading...</p>;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+  if (!student) return <LoadingState label="Loading student..." />;
 
   async function handleDelete() {
     if (!window.confirm("Delete this student? This cannot be undone.")) return;
@@ -127,18 +132,22 @@ export default function StudentDetailPage() {
           )
         }
       >
-        {invoices && invoices.length > 0 ? (
+        {!invoices ? (
+          <LoadingState label="Loading invoices..." />
+        ) : invoices.length > 0 ? (
           <InvoicesTable invoices={invoices} />
         ) : (
-          <p className="px-5 py-6 text-sm text-slate-500">No invoices yet.</p>
+          <EmptyState title="No invoices yet" />
         )}
       </Card>
 
       <Card title="Payments" className="mt-6">
-        {payments && payments.length > 0 ? (
+        {!payments ? (
+          <LoadingState label="Loading payments..." />
+        ) : payments.length > 0 ? (
           <PaymentsTable payments={payments} showInvoice />
         ) : (
-          <p className="px-5 py-6 text-sm text-slate-500">No payments yet.</p>
+          <EmptyState title="No payments yet" />
         )}
       </Card>
     </>

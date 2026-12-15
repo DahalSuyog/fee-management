@@ -1,27 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaymentsTable } from "@/components/payments-table";
 import { StatusBadge } from "@/components/status-badge";
 import { Card } from "@/components/ui/card";
-import { api } from "@/lib/api";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { formatMoney } from "@/lib/format";
 import { INVOICE_STATUSES, type DashboardStats } from "@/lib/types";
+import { useApiData } from "@/lib/use-api";
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: stats,
+    error,
+    reload,
+  } = useApiData<DashboardStats>("/dashboard/stats");
 
-  useEffect(() => {
-    api<DashboardStats>("/dashboard/stats")
-      .then(setStats)
-      .catch((err: Error) => setError(err.message));
-  }, []);
-
-  if (error) return <p className="text-sm text-red-600">{error}</p>;
-  if (!stats) return <p className="text-sm text-slate-500">Loading...</p>;
+  if (error && !stats) return <ErrorState message={error} onRetry={reload} />;
+  if (!stats) return <LoadingState label="Loading dashboard..." />;
 
   const cards = [
     {
@@ -88,9 +85,10 @@ export default function DashboardPage() {
 
         <Card title="Recent payments" className="lg:col-span-2">
           {stats.recentPayments.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-slate-500">
-              No payments recorded yet.
-            </p>
+            <EmptyState
+              title="No payments recorded yet"
+              description="Payments appear here as soon as they are recorded on an invoice."
+            />
           ) : (
             <PaymentsTable payments={stats.recentPayments} showInvoice />
           )}

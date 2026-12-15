@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { Table, Td, Th } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -83,11 +84,17 @@ export default function FeeCategoriesPage() {
       )}
 
       <Card>
-        {error && <p className="p-4 text-sm text-red-600">{error}</p>}
+        {error && <ErrorState message={error} onRetry={reload} />}
         {!categories && !error && (
-          <p className="p-4 text-sm text-slate-500">Loading...</p>
+          <LoadingState label="Loading fee categories..." />
         )}
-        {categories && (
+        {categories && categories.length === 0 && (
+          <EmptyState
+            title="No fee categories yet"
+            description="Create categories such as Tuition or Transport to use them on invoices."
+          />
+        )}
+        {categories && categories.length > 0 && (
           <Table>
             <thead>
               <tr>
