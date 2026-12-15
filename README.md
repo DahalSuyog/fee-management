@@ -12,6 +12,24 @@ A small full-stack app for a school office. An admin manages students and fee ca
 - **Dashboard**: total students, invoiced, collected and outstanding amounts, invoice counts by status, and the latest payments. It refreshes as soon as a payment is recorded, even in another tab.
 - **API docs** with Swagger at `/api/docs`.
 
+## Demo
+
+Video walkthrough: DEMO_VIDEO_LINK_HERE
+
+Log in with the seeded admin: **admin@school.com** with the password set in `SEED_ADMIN_PASSWORD` (`change-me` in `.env.example`).
+
+What the demo shows:
+
+1. **Login.** A wrong password shows an error, then a successful login opens the dashboard.
+2. **Dashboard.** The four totals, the invoice counts by status and the latest payments, all from the seed data.
+3. **Students.** Search by name or phone, filter by class, page through the list, then add a new student and see the generated `STU-` code.
+4. **Fee categories.** Edit a default amount, switch a category off and on, and try to delete one that is used on invoices (409 message).
+5. **New invoice.** Pick the new student and add Tuition and Transport (the amounts fill in). The total updates live. Remove an item and create the invoice (status UNPAID).
+6. **Payments.** Record a partial payment (status PARTIAL). Try to pay more than the balance and get blocked, then pay the rest (status PAID, payment form hidden).
+7. **Dashboard again.** The collected and outstanding totals have already changed.
+8. **Swagger.** Open http://localhost:4000/api/docs, authorize with the token and call an endpoint.
+9. **Tests.** Run `npm test` in `backend/`.
+
 ## Tech stack
 
 | Part | Technology |
