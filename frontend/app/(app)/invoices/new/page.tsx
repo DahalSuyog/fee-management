@@ -6,9 +6,11 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { FormAlert } from "@/components/ui/form-alert";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { api, withQuery } from "@/lib/api";
 import { addDays, formatMoney, fullName, todayISO } from "@/lib/format";
+import { NO_ERRORS, toFormErrors, type FormErrors } from "@/lib/form-errors";
 import { fromCents, toCents } from "@/lib/money";
 import type {
   FeeCategory,
@@ -18,6 +20,8 @@ import type {
   Student,
 } from "@/lib/types";
 import { useApiData } from "@/lib/use-api";
+
+const FIELDS = ["studentId", "issueDate", "dueDate", "notes"];
 
 interface ItemRow {
   key: number;
@@ -59,7 +63,8 @@ function NewInvoiceForm() {
     { key: 1, feeCategoryId: "", description: "", amount: "" },
   ]);
   const [nextKey, setNextKey] = useState(2);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
+  const [saving, setSaving] = useState(false);
 
   const categoryById = useMemo(
     () => new Map((categories ?? []).map((c) => [c.id, c])),
@@ -97,7 +102,8 @@ function NewInvoiceForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setErrors(NO_ERRORS);
+    setSaving(true);
     const input: InvoiceInput = {
       studentId,
       issueDate,
@@ -118,7 +124,8 @@ function NewInvoiceForm() {
       });
       router.push(`/invoices/${invoice.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create invoice");
+      setErrors(toFormErrors(err, FIELDS));
+      setSaving(false);
     }
   }
 
@@ -179,16 +186,17 @@ function NewInvoiceForm() {
       {header}
 
       <form onSubmit={handleSubmit} className="max-w-4xl space-y-6">
-        {error && (
-          <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        <FormAlert messages={errors.general} />
 
         <Card title="Invoice details">
           <div className="grid gap-4 p-5 sm:grid-cols-3">
             <div className="sm:col-span-3">
-              <Field label="Student" htmlFor="studentId" required>
+              <Field
+                label="Student"
+                htmlFor="studentId"
+                required
+                error={errors.fields.studentId}
+              >
                 <Select
                   id="studentId"
                   required
@@ -205,7 +213,12 @@ function NewInvoiceForm() {
                 </Select>
               </Field>
             </div>
-            <Field label="Issue date" htmlFor="issueDate" required>
+            <Field
+              label="Issue date"
+              htmlFor="issueDate"
+              required
+              error={errors.fields.issueDate}
+            >
               <Input
                 id="issueDate"
                 type="date"
@@ -214,7 +227,12 @@ function NewInvoiceForm() {
                 onChange={(e) => setIssueDate(e.target.value)}
               />
             </Field>
-            <Field label="Due date" htmlFor="dueDate" required>
+            <Field
+              label="Due date"
+              htmlFor="dueDate"
+              required
+              error={errors.fields.dueDate}
+            >
               <Input
                 id="dueDate"
                 type="date"
@@ -225,7 +243,7 @@ function NewInvoiceForm() {
               />
             </Field>
             <div className="sm:col-span-3">
-              <Field label="Notes" htmlFor="notes">
+              <Field label="Notes" htmlFor="notes" error={errors.fields.notes}>
                 <Textarea
                   id="notes"
                   rows={2}
@@ -319,7 +337,9 @@ function NewInvoiceForm() {
           <Button variant="secondary" onClick={() => router.push("/invoices")}>
             Cancel
           </Button>
-          <Button type="submit">Create invoice</Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Creating..." : "Create invoice"}
+          </Button>
         </div>
       </form>
     </>

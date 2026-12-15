@@ -34,6 +34,8 @@ interface FieldProps {
   htmlFor: string;
   required?: boolean;
   hint?: string;
+  /** Error from the API for this field, shown in place of the hint. */
+  error?: string;
   children: ReactNode;
 }
 
@@ -42,6 +44,7 @@ export function Field({
   htmlFor,
   required,
   hint,
+  error,
   children,
 }: FieldProps) {
   return (
@@ -54,7 +57,11 @@ export function Field({
         {required && <span className="text-red-500"> *</span>}
       </label>
       {children}
-      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {error ? (
+        <p className="text-xs text-red-600">{error}</p>
+      ) : (
+        hint && <p className="text-xs text-slate-500">{hint}</p>
+      )}
     </div>
   );
 }

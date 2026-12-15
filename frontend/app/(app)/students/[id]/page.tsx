@@ -26,6 +26,7 @@ export default function StudentDetailPage() {
   const { data: invoices } = useApiData<Invoice[]>(`/students/${id}/invoices`);
   const { data: payments } = useApiData<Payment[]>(`/students/${id}/payments`);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!student) return <LoadingState label="Loading student..." />;
@@ -33,11 +34,14 @@ export default function StudentDetailPage() {
   async function handleDelete() {
     if (!window.confirm("Delete this student? This cannot be undone.")) return;
     setDeleteError(null);
+    setDeleting(true);
     try {
       await api(`/students/${id}`, { method: "DELETE" });
       router.push("/students");
     } catch (err) {
+      // 409 when the student has invoices: the API suggests INACTIVE instead.
       setDeleteError(err instanceof Error ? err.message : "Delete failed");
+      setDeleting(false);
     }
   }
 
@@ -71,15 +75,18 @@ export default function StudentDetailPage() {
             >
               Edit
             </Link>
-            <Button variant="danger" onClick={handleDelete}>
-              Delete
+            <Button variant="danger" onClick={handleDelete} disabled={deleting}>
+              {deleting ? "Deleting..." : "Delete"}
             </Button>
           </>
         }
       />
 
       {deleteError && (
-        <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p
+          role="alert"
+          className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+        >
           {deleteError}
         </p>
       )}

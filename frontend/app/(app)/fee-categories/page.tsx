@@ -23,6 +23,7 @@ export default function FeeCategoriesPage() {
   } = useApiData<FeeCategory[]>("/fee-categories");
   const [editing, setEditing] = useState<Editing | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   async function save(input: FeeCategoryInput) {
     if (editing?.mode === "edit") {
@@ -39,6 +40,7 @@ export default function FeeCategoriesPage() {
 
   async function toggleActive(category: FeeCategory) {
     setActionError(null);
+    setBusyId(category.id);
     try {
       await api(`/fee-categories/${category.id}`, {
         method: "PATCH",
@@ -47,18 +49,23 @@ export default function FeeCategoriesPage() {
       reload();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Update failed");
+    } finally {
+      setBusyId(null);
     }
   }
 
   async function remove(category: FeeCategory) {
     if (!window.confirm(`Delete the "${category.name}" fee category?`)) return;
     setActionError(null);
+    setBusyId(category.id);
     try {
       await api(`/fee-categories/${category.id}`, { method: "DELETE" });
       reload();
     } catch (err) {
       // e.g. 409 when the category is already used on invoices.
       setActionError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -75,12 +82,20 @@ export default function FeeCategoriesPage() {
       />
 
       {actionError && (
-        <p
+        <div
           role="alert"
-          className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 flex items-start justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
         >
-          {actionError}
-        </p>
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            aria-label="Dismiss"
+            className="text-red-400 hover:text-red-600"
+          >
+            ✕
+          </button>
+        </div>
       )}
 
       <Card>
@@ -128,6 +143,7 @@ export default function FeeCategoriesPage() {
                       role="switch"
                       aria-checked={category.isActive}
                       aria-label={`${category.name} active`}
+                      disabled={busyId === category.id}
                       onClick={() => toggleActive(category)}
                       className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
                         category.isActive ? "bg-green-500" : "bg-slate-300"
@@ -155,6 +171,7 @@ export default function FeeCategoriesPage() {
                         variant="ghost"
                         size="sm"
                         className="text-red-600 hover:bg-red-50"
+                        disabled={busyId === category.id}
                         onClick={() => remove(category)}
                       >
                         Delete

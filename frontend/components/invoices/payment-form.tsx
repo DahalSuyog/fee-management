@@ -3,13 +3,17 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
+import { FormAlert } from "@/components/ui/form-alert";
 import { formatMoney, humanize, todayISO } from "@/lib/format";
+import { NO_ERRORS, toFormErrors, type FormErrors } from "@/lib/form-errors";
 import { toCents } from "@/lib/money";
 import {
   PAYMENT_METHODS,
   type PaymentInput,
   type PaymentMethod,
 } from "@/lib/types";
+
+const FIELDS = ["amount", "method", "reference", "paidAt", "note"];
 
 interface PaymentFormProps {
   /** Outstanding balance, e.g. "3500.00": the most this payment can be. */
@@ -23,24 +27,27 @@ export function PaymentForm({ balance, onSubmit }: PaymentFormProps) {
   const [reference, setReference] = useState("");
   const [paidAt, setPaidAt] = useState(todayISO());
   const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
+  const [saving, setSaving] = useState(false);
+
+  const amountError = (message: string) =>
+    setErrors({ general: [], fields: { amount: message } });
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setErrors(NO_ERRORS);
 
     const cents = toCents(amount);
     if (cents === null || cents <= 0) {
-      setError("Enter an amount greater than 0 with at most 2 decimals.");
+      amountError("Enter an amount greater than 0 with at most 2 decimals");
       return;
     }
     if (cents > (toCents(balance) ?? 0)) {
-      setError(
-        `Amount can't be more than the balance of ${formatMoney(balance)}.`,
-      );
+      amountError(`Can't be more than the balance of ${formatMoney(balance)}`);
       return;
     }
 
+    setSaving(true);
     try {
       await onSubmit({
         amount,
@@ -53,22 +60,22 @@ export function PaymentForm({ balance, onSubmit }: PaymentFormProps) {
       setReference("");
       setNote("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not record payment");
+      // e.g. 400 "Payment of Rs. ... exceeds the outstanding balance ..."
+      setErrors(toFormErrors(err, FIELDS));
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 p-5">
-      {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <FormAlert messages={errors.general} />
       <Field
         label="Amount (Rs.)"
         htmlFor="amount"
         required
         hint={`Balance: ${formatMoney(balance)}`}
+        error={errors.fields.amount}
       >
         <div className="flex gap-2">
           <Input
@@ -87,7 +94,12 @@ export function PaymentForm({ balance, onSubmit }: PaymentFormProps) {
         </div>
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Method" htmlFor="method" required>
+        <Field
+          label="Method"
+          htmlFor="method"
+          required
+          error={errors.fields.method}
+        >
           <Select
             id="method"
             value={method}
@@ -100,7 +112,12 @@ export function PaymentForm({ balance, onSubmit }: PaymentFormProps) {
             ))}
           </Select>
         </Field>
-        <Field label="Paid on" htmlFor="paidAt" required>
+        <Field
+          label="Paid on"
+          htmlFor="paidAt"
+          required
+          error={errors.fields.paidAt}
+        >
           <Input
             id="paidAt"
             type="date"
@@ -114,6 +131,7 @@ export function PaymentForm({ balance, onSubmit }: PaymentFormProps) {
         label="Reference"
         htmlFor="reference"
         hint="Receipt, cheque or transaction number"
+        error={errors.fields.reference}
       >
         <Input
           id="reference"
@@ -121,15 +139,15 @@ export function PaymentForm({ balance, onSubmit }: PaymentFormProps) {
           onChange={(e) => setReference(e.target.value)}
         />
       </Field>
-      <Field label="Note" htmlFor="note">
+      <Field label="Note" htmlFor="note" error={errors.fields.note}>
         <Input
           id="note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
       </Field>
-      <Button type="submit" className="w-full">
-        Record payment
+      <Button type="submit" className="w-full" disabled={saving}>
+        {saving ? "Recording..." : "Record payment"}
       </Button>
     </form>
   );

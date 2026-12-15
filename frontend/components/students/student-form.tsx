@@ -3,7 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { FormAlert } from "@/components/ui/form-alert";
 import { CLASS_OPTIONS } from "@/lib/constants";
+import { NO_ERRORS, toFormErrors, type FormErrors } from "@/lib/form-errors";
 import type { Student, StudentInput, StudentStatus } from "@/lib/types";
 
 interface StudentFormProps {
@@ -30,7 +32,8 @@ export function StudentForm({
     address: initial?.address ?? "",
     status: initial?.status ?? ("ACTIVE" as StudentStatus),
   });
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
+  const [saving, setSaving] = useState(false);
 
   const classOptions = CLASS_OPTIONS.includes(values.className)
     ? CLASS_OPTIONS
@@ -45,7 +48,8 @@ export function StudentForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setErrors(NO_ERRORS);
+    setSaving(true);
     try {
       // Empty optional fields are sent as null so they are cleared.
       await onSubmit({
@@ -55,20 +59,24 @@ export function StudentForm({
         address: values.address || null,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save student");
+      setErrors(toFormErrors(err, Object.keys(values)));
+      setSaving(false);
     }
   }
 
+  const fieldError = (name: keyof typeof values) => errors.fields[name];
+
   return (
     <form onSubmit={handleSubmit} className="space-y-5 p-5">
-      {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <FormAlert messages={errors.general} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="First name" htmlFor="firstName" required>
+        <Field
+          label="First name"
+          htmlFor="firstName"
+          required
+          error={fieldError("firstName")}
+        >
           <Input
             id="firstName"
             required
@@ -76,7 +84,12 @@ export function StudentForm({
             onChange={(e) => set("firstName", e.target.value)}
           />
         </Field>
-        <Field label="Last name" htmlFor="lastName" required>
+        <Field
+          label="Last name"
+          htmlFor="lastName"
+          required
+          error={fieldError("lastName")}
+        >
           <Input
             id="lastName"
             required
@@ -84,7 +97,12 @@ export function StudentForm({
             onChange={(e) => set("lastName", e.target.value)}
           />
         </Field>
-        <Field label="Class" htmlFor="className" required>
+        <Field
+          label="Class"
+          htmlFor="className"
+          required
+          error={fieldError("className")}
+        >
           <Select
             id="className"
             value={values.className}
@@ -95,7 +113,7 @@ export function StudentForm({
             ))}
           </Select>
         </Field>
-        <Field label="Section" htmlFor="section">
+        <Field label="Section" htmlFor="section" error={fieldError("section")}>
           <Input
             id="section"
             placeholder="e.g. A"
@@ -103,7 +121,12 @@ export function StudentForm({
             onChange={(e) => set("section", e.target.value)}
           />
         </Field>
-        <Field label="Guardian name" htmlFor="guardianName" required>
+        <Field
+          label="Guardian name"
+          htmlFor="guardianName"
+          required
+          error={fieldError("guardianName")}
+        >
           <Input
             id="guardianName"
             required
@@ -116,6 +139,7 @@ export function StudentForm({
           htmlFor="guardianPhone"
           required
           hint="7-15 digits, optionally starting with +"
+          error={fieldError("guardianPhone")}
         >
           <Input
             id="guardianPhone"
@@ -125,7 +149,7 @@ export function StudentForm({
             onChange={(e) => set("guardianPhone", e.target.value)}
           />
         </Field>
-        <Field label="Email" htmlFor="email">
+        <Field label="Email" htmlFor="email" error={fieldError("email")}>
           <Input
             id="email"
             type="email"
@@ -133,7 +157,7 @@ export function StudentForm({
             onChange={(e) => set("email", e.target.value)}
           />
         </Field>
-        <Field label="Status" htmlFor="status">
+        <Field label="Status" htmlFor="status" error={fieldError("status")}>
           <Select
             id="status"
             value={values.status}
@@ -145,7 +169,7 @@ export function StudentForm({
         </Field>
       </div>
 
-      <Field label="Address" htmlFor="address">
+      <Field label="Address" htmlFor="address" error={fieldError("address")}>
         <Textarea
           id="address"
           rows={2}
@@ -155,10 +179,12 @@ export function StudentForm({
       </Field>
 
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button type="submit">{submitLabel}</Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving..." : submitLabel}
+        </Button>
       </div>
     </form>
   );
