@@ -2,8 +2,8 @@
  * "1500.00" -> "Rs. 1,500.00". Works on the string the API sends, so large
  * amounts never pass through floating point.
  */
-export function formatMoney(value: string | number | null | undefined): string {
-  const text = typeof value === "number" ? value.toFixed(2) : (value ?? "0");
+export function formatMoney(value: string | null | undefined): string {
+  const text = value ?? "0";
   const negative = text.trim().startsWith("-");
   const [whole = "0", fraction = ""] = text.replace("-", "").trim().split(".");
   const grouped = whole

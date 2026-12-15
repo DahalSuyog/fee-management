@@ -9,6 +9,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePaymentDto } from './dto/create-payment.dto.js';
 import { PaymentsService } from './payments.service.js';
 
+/** What the service passes to payment.create (a plain object). */
+type PaymentData = Omit<CreatePaymentDto, 'paidAt'> & {
+  invoiceId: string;
+  paidAt: Date;
+};
+
 const INVOICE_ID = '7a781661-b941-4942-b6ac-28ec7eb013e6';
 
 interface FakeInvoice {
@@ -42,7 +48,7 @@ function createPrismaMock(invoice: FakeInvoice | null) {
       ),
     },
     payment: {
-      create: vi.fn(async ({ data }: { data: CreatePaymentDto }) => ({
+      create: vi.fn(async ({ data }: { data: PaymentData }) => ({
         id: `payment-${++paymentCount}`,
         ...data,
         amount: new Prisma.Decimal(data.amount),

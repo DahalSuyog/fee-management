@@ -81,6 +81,8 @@ export class StudentsService {
       const studentCode = await this.nextStudentCode();
       try {
         return await this.prisma.student.create({
+          // The DTO only carries validated fields; copying them is the intent.
+          // oxlint-disable-next-line typescript/no-misused-spread
           data: { ...dto, studentCode },
         });
       } catch (error) {
