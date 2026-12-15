@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { StudentForm } from "@/components/students/student-form";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { notifyDataChanged } from "@/lib/data-events";
 import type { Student } from "@/lib/types";
 
 export default function NewStudentPage() {
@@ -25,6 +26,7 @@ export default function NewStudentPage() {
               method: "POST",
               body: input,
             });
+            notifyDataChanged();
             router.push(`/students/${student.id}`);
           }}
         />

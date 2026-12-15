@@ -6,6 +6,7 @@ import { StudentForm } from "@/components/students/student-form";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { api } from "@/lib/api";
+import { notifyDataChanged } from "@/lib/data-events";
 import type { Student } from "@/lib/types";
 import { useApiData } from "@/lib/use-api";
 
@@ -37,6 +38,7 @@ export default function EditStudentPage() {
               method: "PATCH",
               body: input,
             });
+            notifyDataChanged();
             router.push(`/students/${id}`);
           }}
         />

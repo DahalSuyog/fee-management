@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { api } from "@/lib/api";
+import { notifyDataChanged } from "@/lib/data-events";
 import { formatMoney, fullName } from "@/lib/format";
 import type { Invoice, Payment, StudentDetail } from "@/lib/types";
 import { useApiData } from "@/lib/use-api";
@@ -37,6 +38,7 @@ export default function StudentDetailPage() {
     setDeleting(true);
     try {
       await api(`/students/${id}`, { method: "DELETE" });
+      notifyDataChanged();
       router.push("/students");
     } catch (err) {
       // 409 when the student has invoices: the API suggests INACTIVE instead.

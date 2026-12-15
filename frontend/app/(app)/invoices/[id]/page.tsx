@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { Table, Td, Th } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { notifyDataChanged } from "@/lib/data-events";
 import { formatDate, formatMoney, fullName } from "@/lib/format";
 import type {
   InvoiceDetail,
@@ -34,7 +35,8 @@ export default function InvoiceDetailPage() {
       method: "POST",
       body: input,
     });
-    reload();
+    // Refetches this invoice, and the dashboard and lists in any open tab.
+    notifyDataChanged();
   }
 
   const totals = [

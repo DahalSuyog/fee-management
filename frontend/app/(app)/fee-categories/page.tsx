@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { Table, Td, Th } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { notifyDataChanged } from "@/lib/data-events";
 import { formatMoney } from "@/lib/format";
 import type { FeeCategory, FeeCategoryInput } from "@/lib/types";
 import { useApiData } from "@/lib/use-api";
@@ -35,7 +36,7 @@ export default function FeeCategoriesPage() {
       await api("/fee-categories", { method: "POST", body: input });
     }
     setEditing(null);
-    reload();
+    notifyDataChanged();
   }
 
   async function toggleActive(category: FeeCategory) {
@@ -46,7 +47,7 @@ export default function FeeCategoriesPage() {
         method: "PATCH",
         body: { isActive: !category.isActive },
       });
-      reload();
+      notifyDataChanged();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Update failed");
     } finally {
@@ -60,7 +61,7 @@ export default function FeeCategoriesPage() {
     setBusyId(category.id);
     try {
       await api(`/fee-categories/${category.id}`, { method: "DELETE" });
-      reload();
+      notifyDataChanged();
     } catch (err) {
       // e.g. 409 when the category is already used on invoices.
       setActionError(err instanceof Error ? err.message : "Delete failed");

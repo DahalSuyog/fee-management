@@ -9,6 +9,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { FormAlert } from "@/components/ui/form-alert";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { api, withQuery } from "@/lib/api";
+import { notifyDataChanged } from "@/lib/data-events";
 import { addDays, formatMoney, fullName, todayISO } from "@/lib/format";
 import { NO_ERRORS, toFormErrors, type FormErrors } from "@/lib/form-errors";
 import { fromCents, toCents } from "@/lib/money";
@@ -122,6 +123,7 @@ function NewInvoiceForm() {
         method: "POST",
         body: input,
       });
+      notifyDataChanged();
       router.push(`/invoices/${invoice.id}`);
     } catch (err) {
       setErrors(toFormErrors(err, FIELDS));

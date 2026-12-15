@@ -84,6 +84,8 @@ export async function api<T>(
     response = await fetch(buildUrl(path, query), {
       method,
       headers,
+      // Balances change with every payment: never answer from the HTTP cache.
+      cache: "no-store",
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
