@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
 import {
@@ -220,11 +221,24 @@ async function seedAdmin() {
     throw new Error('SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be set');
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
-  await prisma.admin.upsert({
-    where: { email },
-    update: { passwordHash },
-    create: { name: 'School Admin', email, passwordHash },
+  // Start clean: the user's accounts and sessions are deleted by cascade.
+  await prisma.user.deleteMany({ where: { email } });
+
+  const id = randomUUID();
+  await prisma.user.create({
+    data: {
+      id,
+      name: 'School Admin',
+      email,
+      emailVerified: true,
+      accounts: {
+        create: {
+          accountId: id,
+          providerId: 'credential',
+          password: await bcrypt.hash(password, 10),
+        },
+      },
+    },
   });
   console.log(`Admin: ${email}`);
 }

@@ -1,18 +1,5 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
-const TOKEN_KEY = "sfm.accessToken";
-
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string) {
-  window.localStorage.setItem(TOKEN_KEY, token);
-}
-
-export function clearToken() {
-  window.localStorage.removeItem(TOKEN_KEY);
-}
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 
 /** An error response from the API, parsed into a readable message. */
 export class ApiError extends Error {
@@ -70,13 +57,15 @@ async function parseError(response: Response): Promise<ApiError> {
  * Calls the API with the stored token. On 401 the token is cleared and the
  * browser goes to /login; every other error is thrown as an ApiError.
  */
+/**
+ * Calls the API with the session cookie. On 401 the browser goes to /login;
+ * every other error is thrown as an ApiError.
+ */
 export async function api<T>(
   path: string,
   { method = "GET", body, query }: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  const token = getToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let response: Response;
@@ -84,6 +73,8 @@ export async function api<T>(
     response = await fetch(buildUrl(path, query), {
       method,
       headers,
+      // Send the session cookie to the API's origin.
+      credentials: "include",
       // Balances change with every payment: never answer from the HTTP cache.
       cache: "no-store",
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -95,9 +86,7 @@ export async function api<T>(
     );
   }
 
-  const isLoginRequest = path === "/auth/login";
-  if (response.status === 401 && !isLoginRequest) {
-    clearToken();
+  if (response.status === 401) {
     if (window.location.pathname !== "/login") {
       // A full page load (not router.push) so no stale in-memory state survives.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination

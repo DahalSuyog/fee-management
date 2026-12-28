@@ -12,7 +12,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -32,7 +32,7 @@ import { UpdateFeeCategoryDto } from './dto/update-fee-category.dto.js';
 import { FeeCategoriesService } from './fee-categories.service.js';
 
 @ApiTags('Fee Categories')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @ApiAuthErrors()
 @Controller('fee-categories')
 export class FeeCategoriesController {

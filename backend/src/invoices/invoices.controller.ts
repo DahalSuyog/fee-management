@@ -8,7 +8,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -30,7 +30,7 @@ import { ListInvoicesQueryDto } from './dto/list-invoices-query.dto.js';
 import { InvoicesService } from './invoices.service.js';
 
 @ApiTags('Invoices')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @ApiAuthErrors()
 @Controller('invoices')
 export class InvoicesController {

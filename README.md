@@ -4,7 +4,7 @@ A small full-stack app for a school office. An admin manages students and fee ca
 
 ## Features
 
-- **Admin login** with JWT. Every page and API route except login needs a token.
+- **Admin login** with Better Auth. Sessions are stored in the database and sent as an HTTP-only cookie. Every page and API route except login needs a session, and public sign-up is disabled.
 - **Students**: create, edit, delete, search (name, code or guardian phone), filter by class and status, pagination. Student codes (`STU-0001`) are generated automatically. A student's page shows their invoices, payments and totals.
 - **Fee categories** (Tuition, Transport, ...): default amounts, an active / inactive toggle, and protection against deleting a category that is in use.
 - **Invoices**: pick a student, add fee items (the amount is prefilled from the category), and see a live total. The server calculates the total and generates numbers like `INV-2026-0001`. The list has a status filter, search and colored status badges.
@@ -27,7 +27,7 @@ What the demo shows:
 5. **New invoice.** Pick the new student and add Tuition and Transport (the amounts fill in). The total updates live. Remove an item and create the invoice (status UNPAID).
 6. **Payments.** Record a partial payment (status PARTIAL). Try to pay more than the balance and get blocked, then pay the rest (status PAID, payment form hidden).
 7. **Dashboard again.** The collected and outstanding totals have already changed.
-8. **Swagger.** Open http://localhost:4000/api/docs, authorize with the token and call an endpoint.
+8. **Swagger.** Open http://localhost:4000/api/docs, in the browser where you are logged in to the app, and call an endpoint. The session cookie is sent automatically.
 9. **Tests.** Run `npm test` in `backend/`.
 
 ## Tech stack
@@ -37,7 +37,7 @@ What the demo shows:
 | Language | TypeScript everywhere |
 | Backend | NestJS 12 (ESM), `@nestjs/config`, `@nestjs/swagger` |
 | Database | PostgreSQL 16 with Prisma 7 (`@prisma/adapter-pg`), migrations in `backend/prisma/migrations` |
-| Auth | `@nestjs/jwt`, `@nestjs/passport`, `passport-jwt`, `bcrypt` |
+| Auth | Better Auth (email and password, Prisma adapter), `bcrypt` |
 | Validation | `class-validator` + `class-transformer` |
 | Tests | Vitest (the test runner NestJS 12 ships with) |
 | Frontend | Next.js 16 (App Router) + Tailwind CSS 4, no other UI library |
@@ -75,7 +75,7 @@ What the demo shows:
    npm run start:dev
    ```
 
-   `npm install` also runs `prisma generate`. Change `JWT_SECRET` and `SEED_ADMIN_PASSWORD` in `.env` before seeding anything that is not a local test.
+   `npm install` also runs `prisma generate`. Set `BETTER_AUTH_SECRET` in `.env` to a random value (`openssl rand -base64 32`), and change `SEED_ADMIN_PASSWORD` before seeding anything that is not a local test.
 
 4. Frontend (runs on port 3000), in a second terminal.
 
@@ -101,7 +101,7 @@ The seed creates one admin from the values in `backend/.env`:
 - Email: `SEED_ADMIN_EMAIL` (default `admin@school.com`)
 - Password: `SEED_ADMIN_PASSWORD` (default `change-me`)
 
-The seed also loads sample data: 6 fee categories, 20 students (2 of them inactive) and 25 invoices with payments, so there are UNPAID, PARTIAL and PAID invoices to look at. You can run it again at any time: it clears the students, fee categories, invoices and payments first, then reloads them.
+The seed also loads sample data: 6 fee categories, 20 students (2 of them inactive) and 25 invoices with payments, so there are UNPAID, PARTIAL and PAID invoices to look at. You can run it again at any time: it clears the students, fee categories, invoices and payments first, then reloads them. It also recreates the admin, which logs that admin out.
 
 ## Running tests
 
@@ -117,7 +117,10 @@ npm test
 
 | Table | What it holds | Relations |
 |---|---|---|
-| `admins` | Admin users (hashed passwords) | - |
+| `users` | People who can log in. Every user is an admin | has many accounts and sessions |
+| `accounts` | How a user logs in: the hashed password for email login | belongs to a user |
+| `sessions` | Active logins: token, expiry, IP address, user agent | belongs to a user |
+| `verifications` | Short-lived codes used by Better Auth, such as password resets (not used yet) | - |
 | `students` | Students and guardian contact details, ACTIVE / INACTIVE | has many invoices |
 | `fee_categories` | Fee types with a default amount, active flag | used by many invoice items |
 | `invoices` | One bill for one student: number, dates, total, paid, status | belongs to a student; has many items and payments |
@@ -134,9 +137,12 @@ Every money column is `DECIMAL(12, 2)`. Foreign keys and `invoices.status` are i
                            │
                            │ *
                       ┌──────────┐
-                      │ payments │          ┌──────────┐
-                      └──────────┘          │  admins  │ (stand-alone)
-                                            └──────────┘
+                      │ payments │
+                      └──────────┘
+
+┌──────────┐ *      1 ┌──────────┐ 1      * ┌──────────┐
+│ accounts │──────────│  users   │──────────│ sessions │
+└──────────┘          └──────────┘          └──────────┘
 ```
 
 ## Payment and balance rules
@@ -152,12 +158,20 @@ Every money column is `DECIMAL(12, 2)`. Foreign keys and `invoices.status` are i
 
 ## API endpoints
 
-All routes are under `/api`. Every route except `POST /auth/login` (and the `GET /api` health check) needs `Authorization: Bearer <accessToken>`.
+All routes are under `/api`. Every route except `/auth/*` and the `GET /api` health check needs the session cookie, which is set when you log in. Browser requests from another origin must use `credentials: "include"`.
+
+The `/auth/*` routes are handled by Better Auth, so they are not listed in Swagger. The app uses these:
 
 | Method | Route | Description |
 |---|---|---|
-| POST | `/auth/login` | `{ email, password }` → `{ accessToken, admin }` |
-| GET | `/auth/me` | The logged-in admin |
+| POST | `/auth/sign-in/email` | `{ email, password }` → sets the session cookie and returns the user |
+| GET | `/auth/get-session` | The current session and user, or `null` when logged out |
+| POST | `/auth/sign-out` | Deletes the session and clears the cookie |
+
+All other routes:
+
+| Method | Route | Description |
+|---|---|---|
 | GET | `/students` | `?search=&className=&status=&page=1&limit=10` |
 | GET | `/students/:id` | Student with `invoiceSummary` (total invoiced, paid, balance) |
 | POST | `/students` | Create (the student code is generated) |
@@ -178,7 +192,7 @@ All routes are under `/api`. Every route except `POST /auth/login` (and the `GET
 | GET | `/payments` | All payments, paginated, newest first |
 | GET | `/dashboard/stats` | Totals, counts by status, 5 latest payments |
 
-Lists that are paginated return `{ data: [...], meta: { page, limit, total, totalPages } }`. Errors always return `{ statusCode, message, error, path, timestamp }`. Validation errors use 400 (with a list of messages), and an invalid UUID in the path is also a 400. A missing record is 404. A conflict, such as a duplicate name or a record still in use, is 409.
+Lists that are paginated return `{ data: [...], meta: { page, limit, total, totalPages } }`. Errors return `{ statusCode, message, error, path, timestamp }`, except on `/auth/*`, where Better Auth returns `{ message, code }`. Validation errors use 400 (with a list of messages), and an invalid UUID in the path is also a 400. A missing record is 404. A conflict, such as a duplicate name or a record still in use, is 409.
 
 ## Project structure
 
@@ -192,9 +206,9 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
 │   │   └── seed.ts             Admin + sample data (re-runnable)
 │   ├── prisma.config.ts        Prisma config: schema, migrations, seed command, DATABASE_URL
 │   └── src/
-│       ├── main.ts             Bootstrap: /api prefix, CORS, Swagger
-│       ├── app.module.ts       Global ValidationPipe, exception filter, JWT guard
-│       ├── auth/               Login, JWT strategy, global guard, @Public()
+│       ├── main.ts             Bootstrap: /api prefix, CORS, Better Auth handler, Swagger
+│       ├── app.module.ts       Global ValidationPipe, exception filter, session guard
+│       ├── auth/               Better Auth config, global session guard, @Public()
 │       ├── common/             Error filter, pagination, money helpers, validators
 │       ├── prisma/             PrismaService (global)
 │       ├── students/           Students CRUD, search, invoice summary
@@ -208,7 +222,8 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
     │   └── (app)/              Protected pages: dashboard, students, fee-categories, invoices
     ├── components/             Tables, forms, layout and small UI pieces
     └── lib/
-        ├── api.ts              Fetch wrapper (token, errors, 401 → /login)
+        ├── api.ts              Fetch wrapper (session cookie, errors, 401 → /login)
+        ├── auth-client.ts      Better Auth client
         ├── auth-context.tsx    Login state and current admin
         ├── use-api.ts          Data loading hook (refreshes after changes)
         └── types.ts            API response types
@@ -221,10 +236,10 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
 | Variable | Example | Purpose |
 |---|---|---|
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/school_fees?schema=public` | PostgreSQL connection |
-| `JWT_SECRET` | `change-me` | Secret used to sign access tokens. Use a long random value |
-| `JWT_EXPIRES_IN` | `1d` | Token lifetime (`1h`, `1d`, ...) |
+| `BETTER_AUTH_SECRET` | output of `openssl rand -base64 32` | Secret used to sign session cookies. Use a long random value |
+| `BETTER_AUTH_URL` | `http://localhost:4000` | Public URL of the API, without `/api` |
 | `PORT` | `4000` | API port |
-| `CORS_ORIGIN` | `http://localhost:3000` | The frontend origin allowed to call the API |
+| `CORS_ORIGIN` | `http://localhost:3000` | The frontend origin allowed to log in and call the API |
 | `SEED_ADMIN_EMAIL` | `admin@school.com` | Admin created by the seed |
 | `SEED_ADMIN_PASSWORD` | `change-me` | That admin's password (stored hashed) |
 
@@ -240,7 +255,10 @@ Where the brief left room for choice, I picked the simplest reasonable option:
 
 - **Vitest instead of Jest.** NestJS 12 (the latest) creates ESM projects that use Vitest by default. The spec files and `npm test` work the same way.
 - **Prisma 7.** Prisma 7 reads the database URL and the seed command from `backend/prisma.config.ts` instead of `schema.prisma` and the `prisma.seed` key in `package.json`, and it connects through the `@prisma/adapter-pg` driver adapter. The generated client goes to `backend/src/generated/prisma` (git-ignored, created by `npm install`).
-- **Next.js Cache Components are off.** All pages load their data in the browser with the admin's token, so server-side prerendering and caching bring nothing here. API calls use `cache: 'no-store'`, and the API sends `Cache-Control: no-store`.
+- **Next.js Cache Components are off.** All pages load their data in the browser with the admin's session cookie, so server-side prerendering and caching bring nothing here. API calls use `cache: 'no-store'`, and the API sends `Cache-Control: no-store`.
+- **Sessions** last 1 day and are extended while the admin is active. They are stored in the database, so logging out ends the session immediately.
+- **No public sign-up.** Every user is an admin, so `disableSignUp` is on and the admin is created by the seed.
+- **Deploying.** The session cookie is `SameSite=Lax`, so the frontend and API must share a parent domain (for example `app.school.com` and `api.school.com`).
 - **Invoice numbers** use the year of the issue date (`INV-<year>-0001`) and restart at 0001 each year. They are generated inside the create transaction under a Postgres advisory lock, so two invoices can't get the same number.
 - **Student codes** continue from the highest existing code. Deleting the newest student frees its code for the next student.
 - **Missing references in a request body** (an unknown `studentId` or `feeCategoryId` on a new invoice) return 404, like a missing id in the path. An inactive student or category returns 400.

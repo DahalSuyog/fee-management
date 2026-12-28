@@ -12,7 +12,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -40,7 +40,7 @@ import { UpdateStudentDto } from './dto/update-student.dto.js';
 import { StudentsService } from './students.service.js';
 
 @ApiTags('Students')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @ApiAuthErrors()
 @Controller('students')
 export class StudentsController {
