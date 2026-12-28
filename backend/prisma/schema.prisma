@@ -73,6 +73,7 @@ model Account {
   refreshTokenExpiresAt DateTime?
   scope                 String?
   password              String?
+  email                 String? // the Google address, null for password login
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
