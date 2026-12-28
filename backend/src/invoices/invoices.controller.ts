@@ -6,12 +6,14 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import {
@@ -27,7 +29,16 @@ import {
   PaginatedInvoicesResponseDto,
 } from './dto/invoice-response.dto.js';
 import { ListInvoicesQueryDto } from './dto/list-invoices-query.dto.js';
+import {
+  InvoiceReportQueryDto,
+  type ReportFormat,
+} from './dto/invoice-report-query.dto.js';
 import { InvoicesService } from './invoices.service.js';
+
+const REPORT_MIME_TYPES: Record<ReportFormat, string> = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pdf: 'application/pdf',
+};
 
 @ApiTags('Invoices')
 @ApiCookieAuth()
@@ -46,6 +57,24 @@ export class InvoicesController {
   @ApiValidationError('Invalid query parameters')
   findAll(@Query() query: ListInvoicesQueryDto) {
     return this.invoicesService.findAll(query);
+  }
+
+  // Must stay above ':id', which would otherwise match "report".
+  @Get('report')
+  @ApiOperation({
+    summary: 'Download an invoice report',
+    description:
+      'An Excel or PDF file with every invoice that matches the filters (not paginated), newest first, and the totals.',
+  })
+  @ApiProduces(...Object.values(REPORT_MIME_TYPES))
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  @ApiValidationError('Invalid query parameters')
+  async report(@Query() query: InvoiceReportQueryDto) {
+    const file = await this.invoicesService.createReport(query);
+    return new StreamableFile(file, {
+      type: REPORT_MIME_TYPES[query.format],
+      disposition: `attachment; filename="invoices.${query.format}"`,
+    });
   }
 
   @Get(':id')

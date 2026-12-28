@@ -13,8 +13,17 @@ import { paginate, paginationArgs } from '../common/utils/paginate.js';
 import { parseDateOnly } from '../common/validators/is-date-only.validator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
+import { InvoiceReportQueryDto } from './dto/invoice-report-query.dto.js';
 import { ListInvoicesQueryDto } from './dto/list-invoices-query.dto.js';
 import { toInvoiceResponse } from './invoice.mapper.js';
+import { createInvoiceReport } from './report/invoice-report.js';
+import { buildInvoicePdf } from './report/invoice-report.pdf.js';
+import { buildInvoiceXlsx } from './report/invoice-report.xlsx.js';
+
+type InvoiceFilters = Pick<
+  ListInvoicesQueryDto,
+  'status' | 'studentId' | 'search'
+>;
 
 // Arbitrary key for the Postgres advisory lock that serialises invoice numbers.
 const INVOICE_NUMBER_LOCK = 724_001;
@@ -28,23 +37,24 @@ const studentSummarySelect = {
   section: true,
 } satisfies Prisma.StudentSelect;
 
+const newestFirst = [
+  { createdAt: 'desc' },
+  { invoiceNumber: 'desc' },
+] satisfies Prisma.InvoiceOrderByWithRelationInput[];
+
 @Injectable()
 export class InvoicesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(query: ListInvoicesQueryDto) {
-    const { page, limit, status, studentId, search } = query;
-    const where: Prisma.InvoiceWhereInput = {
-      ...(status && { status }),
-      ...(studentId && { studentId }),
-      ...(search && { AND: this.searchTerms(search) }),
-    };
+    const { page, limit } = query;
+    const where = this.listFilter(query);
 
     const [invoices, total] = await this.prisma.$transaction([
       this.prisma.invoice.findMany({
         where,
         include: { student: { select: studentSummarySelect } },
-        orderBy: [{ createdAt: 'desc' }, { invoiceNumber: 'desc' }],
+        orderBy: newestFirst,
         ...paginationArgs(page, limit),
       }),
       this.prisma.invoice.count({ where }),
@@ -55,6 +65,25 @@ export class InvoicesService {
       page,
       limit,
     );
+  }
+
+  /** Every invoice that matches the list filters, as an Excel or PDF file. */
+  async createReport({
+    format,
+    ...filters
+  }: InvoiceReportQueryDto): Promise<Buffer> {
+    const invoices = await this.prisma.invoice.findMany({
+      where: this.listFilter(filters),
+      include: { student: { select: studentSummarySelect } },
+      orderBy: newestFirst,
+    });
+    const report = createInvoiceReport(
+      invoices.map((invoice) => toInvoiceResponse(invoice)),
+      filters,
+    );
+    return format === 'xlsx'
+      ? buildInvoiceXlsx(report)
+      : buildInvoicePdf(report);
   }
 
   async findOne(id: string) {
@@ -133,6 +162,19 @@ export class InvoicesService {
       });
     });
     return toInvoiceResponse(invoice);
+  }
+
+  /** Shared by the list and the report, so both always match the same rows. */
+  private listFilter({
+    status,
+    studentId,
+    search,
+  }: InvoiceFilters): Prisma.InvoiceWhereInput {
+    return {
+      ...(status && { status }),
+      ...(studentId && { studentId }),
+      ...(search && { AND: this.searchTerms(search) }),
+    };
   }
 
   /** Every word must match the invoice number or the student's name/code. */
