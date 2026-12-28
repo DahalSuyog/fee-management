@@ -5,6 +5,7 @@ A small full-stack app for a school office. An admin manages students and fee ca
 ## Features
 
 - **Admin login** with Better Auth. Sessions are stored in the database and sent as an HTTP-only cookie. Every page and API route except login needs a session, and public sign-up is disabled.
+- **Google sign-in** (optional). A logged-in admin connects their Gmail on the Account page, and can then use "Sign in with Google". Google accounts that no admin has connected are rejected.
 - **Students**: create, edit, delete, search (name, code or guardian phone), filter by class and status, pagination. Student codes (`STU-0001`) are generated automatically. A student's page shows their invoices, payments and totals.
 - **Fee categories** (Tuition, Transport, ...): default amounts, an active / inactive toggle, and protection against deleting a category that is in use.
 - **Invoices**: pick a student, add fee items (the amount is prefilled from the category), and see a live total. The server calculates the total and generates numbers like `INV-2026-0001`. The list has a status filter, search and colored status badges.
@@ -37,7 +38,7 @@ What the demo shows:
 | Language | TypeScript everywhere |
 | Backend | NestJS 12 (ESM), `@nestjs/config`, `@nestjs/swagger` |
 | Database | PostgreSQL 16 with Prisma 7 (`@prisma/adapter-pg`), migrations in `backend/prisma/migrations` |
-| Auth | Better Auth (email and password, Prisma adapter), `bcrypt` |
+| Auth | Better Auth (email and password, Google, Prisma adapter), `bcrypt` |
 | Validation | `class-validator` + `class-transformer` |
 | Tests | Vitest (the test runner NestJS 12 ships with) |
 | Frontend | Next.js 16 (App Router) + Tailwind CSS 4, no other UI library |
@@ -86,6 +87,21 @@ What the demo shows:
    npm run dev
    ```
 
+## Google sign-in (optional)
+
+Without these steps the app works with passwords only.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project and set up the OAuth consent screen (Google Auth Platform). While the app is in testing, add each admin's Gmail as a test user.
+2. Create an OAuth client of type **Web application** with this authorized redirect URI:
+
+   ```
+   http://localhost:4000/api/auth/callback/google
+   ```
+
+   In production, use `<BETTER_AUTH_URL>/api/auth/callback/google`.
+3. Put the client ID and secret in `backend/.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and restart the backend.
+4. Log in with the password, open **Account** and click **Connect Google**. From then on, "Sign in with Google" works for that Gmail.
+
 ## URLs
 
 | What | URL |
@@ -111,6 +127,7 @@ npm test
 ```
 
 - `src/payments/payment.logic.spec.ts` covers the pure payment rules: status for nothing, part and all paid; the balance; zero, negative and more-than-2-decimal amounts rejected; overpayment rejected.
+- `src/auth/auth.spec.ts` runs Better Auth on an in-memory database with a fake Google: unknown Google accounts are rejected, and connecting, signing in and disconnecting work.
 - `src/payments/payments.service.spec.ts` tests the payment service against a mocked Prisma: two partial payments that add up to PAID, a partial payment followed by a rejected overpayment, a payment on a PAID invoice, and an unknown invoice (404).
 
 ## Database schema
@@ -118,9 +135,9 @@ npm test
 | Table | What it holds | Relations |
 |---|---|---|
 | `users` | People who can log in. Every user is an admin | has many accounts and sessions |
-| `accounts` | How a user logs in: the hashed password for email login | belongs to a user |
+| `accounts` | How a user logs in: the hashed password for email login, or a connected Google account and its email | belongs to a user |
 | `sessions` | Active logins: token, expiry, IP address, user agent | belongs to a user |
-| `verifications` | Short-lived codes used by Better Auth, such as password resets (not used yet) | - |
+| `verifications` | Short-lived codes used by Better Auth, such as the state of a Google redirect | - |
 | `students` | Students and guardian contact details, ACTIVE / INACTIVE | has many invoices |
 | `fee_categories` | Fee types with a default amount, active flag | used by many invoice items |
 | `invoices` | One bill for one student: number, dates, total, paid, status | belongs to a student; has many items and payments |
@@ -167,6 +184,11 @@ The `/auth/*` routes are handled by Better Auth, so they are not listed in Swagg
 | POST | `/auth/sign-in/email` | `{ email, password }` → sets the session cookie and returns the user |
 | GET | `/auth/get-session` | The current session and user, or `null` when logged out |
 | POST | `/auth/sign-out` | Deletes the session and clears the cookie |
+| POST | `/auth/sign-in/social` | `{ provider: "google" }` → returns the Google URL to open |
+| POST | `/auth/link-social` | The same, but connects Google to the logged-in admin |
+| GET | `/auth/callback/google` | Google redirects here |
+| GET | `/auth/list-accounts` | The admin's sign-in methods |
+| POST | `/auth/unlink-account` | `{ accountId }` → disconnects one (needs a login from the last 24 hours) |
 
 All other routes:
 
@@ -219,12 +241,13 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
 └── frontend/                   Next.js app
     ├── app/
     │   ├── login/              Login page
-    │   └── (app)/              Protected pages: dashboard, students, fee-categories, invoices
+    │   └── (app)/              Protected pages: dashboard, students, fee-categories, invoices, account
     ├── components/             Tables, forms, layout and small UI pieces
     └── lib/
         ├── api.ts              Fetch wrapper (session cookie, errors, 401 → /login)
         ├── auth-client.ts      Better Auth client
         ├── auth-context.tsx    Login state and current admin
+        ├── google-account.ts   Google sign-in, connect and disconnect
         ├── use-api.ts          Data loading hook (refreshes after changes)
         └── types.ts            API response types
 ```
@@ -238,6 +261,8 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/school_fees?schema=public` | PostgreSQL connection |
 | `BETTER_AUTH_SECRET` | output of `openssl rand -base64 32` | Secret used to sign session cookies. Use a long random value |
 | `BETTER_AUTH_URL` | `http://localhost:4000` | Public URL of the API, without `/api` |
+| `GOOGLE_CLIENT_ID` | from Google Cloud | Optional. Turns on Google sign-in together with the secret |
+| `GOOGLE_CLIENT_SECRET` | from Google Cloud | Optional |
 | `PORT` | `4000` | API port |
 | `CORS_ORIGIN` | `http://localhost:3000` | The frontend origin allowed to log in and call the API |
 | `SEED_ADMIN_EMAIL` | `admin@school.com` | Admin created by the seed |
@@ -258,6 +283,7 @@ Where the brief left room for choice, I picked the simplest reasonable option:
 - **Next.js Cache Components are off.** All pages load their data in the browser with the admin's session cookie, so server-side prerendering and caching bring nothing here. API calls use `cache: 'no-store'`, and the API sends `Cache-Control: no-store`.
 - **Sessions** last 1 day and are extended while the admin is active. They are stored in the database, so logging out ends the session immediately.
 - **No public sign-up.** Every user is an admin, so `disableSignUp` is on and the admin is created by the seed.
+- **Google must be connected first.** Sign-up through Google is off, and so is automatic linking by matching email. The connected Gmail may differ from the admin's email. The Google tokens are not used after sign-in, and the access token is stored encrypted.
 - **Deploying.** The session cookie is `SameSite=Lax`, so the frontend and API must share a parent domain (for example `app.school.com` and `api.school.com`).
 - **Invoice numbers** use the year of the issue date (`INV-<year>-0001`) and restart at 0001 each year. They are generated inside the create transaction under a Postgres advisory lock, so two invoices can't get the same number.
 - **Student codes** continue from the highest existing code. Deleting the newest student frees its code for the next student.

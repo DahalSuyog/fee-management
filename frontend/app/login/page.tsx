@@ -1,17 +1,30 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { GoogleButton } from "@/components/google-button";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { useAuth } from "@/lib/auth-context";
+import { googleErrorMessage, signInWithGoogle } from "@/lib/google-account";
 
 export default function LoginPage() {
+  // useSearchParams needs a Suspense boundary in a production build.
+  return (
+    <Suspense>
+      <Login />
+    </Suspense>
+  );
+}
+
+function Login() {
   const { admin, loading, login } = useAuth();
   const router = useRouter();
+  const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // A failed Google sign-in comes back as /login?error=...
+  const [error, setError] = useState(googleErrorMessage(params.get("error")));
   const [submitting, setSubmitting] = useState(false);
 
   // Already logged in: skip the form.
@@ -80,6 +93,19 @@ export default function LoginPage() {
           <Button type="submit" className="w-full" disabled={submitting}>
             {submitting ? "Signing in..." : "Sign in"}
           </Button>
+
+          <div className="flex items-center gap-3 text-xs text-slate-400">
+            <span className="h-px flex-1 bg-slate-200" />
+            or
+            <span className="h-px flex-1 bg-slate-200" />
+          </div>
+
+          <GoogleButton
+            label="Sign in with Google"
+            className="w-full"
+            onStart={signInWithGoogle}
+            onError={setError}
+          />
         </form>
       </div>
     </main>
