@@ -8,7 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { InvoicesController } from '../invoices.controller.js';
 import { InvoicesService } from '../invoices.service.js';
 import { createInvoiceReport, type ReportInvoice } from './invoice-report.js';
-import { buildInvoicePdf } from './invoice-report.pdf.js';
+import { buildInvoicePdf, withFonts } from './invoice-report.pdf.js';
 import { buildInvoiceXlsx } from './invoice-report.xlsx.js';
 
 const student = {
@@ -110,6 +110,34 @@ describe('invoice report', () => {
     const invoices = Array.from({ length: count }, () => makeInvoice());
     const pdf = await buildInvoicePdf(createInvoiceReport(invoices, {}));
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  describe('Nepali text in the PDF', () => {
+    it('uses the Nepali font only for the Nepali parts', () => {
+      expect(withFonts('आशा Rai (STU-0001)')).toEqual([
+        { text: 'आशा', font: 'NotoSansDevanagari' },
+        { text: ' Rai (STU-0001)' },
+      ]);
+      expect(withFonts('Asha Rai')).toEqual([{ text: 'Asha Rai' }]);
+    });
+
+    it('keeps a word with an invisible joiner in one piece', () => {
+      expect(withFonts('र्\u200Dयाल')).toHaveLength(1);
+    });
+
+    it.each([
+      ['a name', { student: { ...student, firstName: 'आशा' } }, {}],
+      ['a class', { student: { ...student, className: 'कक्षा ५' } }, {}],
+      ['the search filter', {}, { search: 'आशा' }],
+    ])('embeds the Nepali font for %s', async (_, invoice, filters) => {
+      const build = (value: Partial<ReportInvoice>, search = {}) =>
+        buildInvoicePdf(createInvoiceReport([makeInvoice(value)], search));
+
+      expect(
+        (await build(invoice, filters)).includes('NotoSansDevanagari'),
+      ).toBe(true);
+      expect((await build({})).includes('NotoSansDevanagari')).toBe(false);
+    });
   });
 
   describe('GET /invoices/report', () => {

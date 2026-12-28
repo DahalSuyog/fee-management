@@ -230,6 +230,7 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
 │   │   ├── schema.prisma       Data model
 │   │   ├── migrations/         SQL migrations
 │   │   └── seed.ts             Admin + sample data (re-runnable)
+│   ├── assets/fonts/           Nepali font for the PDF reports
 │   ├── vendor/                 SheetJS package (see Notes)
 │   ├── prisma.config.ts        Prisma config: schema, migrations, seed command, DATABASE_URL
 │   └── src/
@@ -293,6 +294,7 @@ Where the brief left room for choice, I picked the simplest reasonable option:
 - **Deploying.** The session cookie is `SameSite=Lax`, so the frontend and API must share a parent domain (for example `app.school.com` and `api.school.com`).
 - **Invoice numbers** use the year of the issue date (`INV-<year>-0001`) and restart at 0001 each year. They are generated inside the create transaction under a Postgres advisory lock, so two invoices can't get the same number.
 - **SheetJS is installed from `backend/vendor/`.** The `xlsx` package on npm stopped at 0.18.5, and newer versions are only published on cdn.sheetjs.com. npm 12 blocks installs from a URL by default, so the official 0.20.3 file is committed, which is one of the ways SheetJS recommends.
+- **Nepali text in PDF reports** uses Noto Sans Devanagari from `backend/assets/fonts/` (SIL Open Font License), because pdfmake's own font, Roboto, has no Devanagari letters. Deployments need the `assets/` folder next to `dist/`.
 - **Student codes** continue from the highest existing code. Deleting the newest student frees its code for the next student.
 - **Missing references in a request body** (an unknown `studentId` or `feeCategoryId` on a new invoice) return 404, like a missing id in the path. An inactive student or category returns 400.
 - **A payment on a PAID invoice** returns 400, like other rejected payment amounts.

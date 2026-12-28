@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import pdfmake from 'pdfmake';
 import type { TableCell, TDocumentDefinitions } from 'pdfmake/interfaces.js';
 import {
@@ -9,21 +9,50 @@ import {
   STATUS_LABELS,
 } from './invoice-report.js';
 
-const FONT_DIR = join(
+const ROBOTO_DIR = join(
   dirname(createRequire(import.meta.url).resolve('pdfmake/package.json')),
   'fonts',
   'Roboto',
 );
 
-pdfmake.setFonts({
+// The same relative path works from src/ and from dist/.
+const ASSETS_DIR = join(import.meta.dirname, '../../../assets/fonts');
+
+const FONTS = {
   Roboto: {
-    normal: join(FONT_DIR, 'Roboto-Regular.ttf'),
-    bold: join(FONT_DIR, 'Roboto-Medium.ttf'),
+    normal: join(ROBOTO_DIR, 'Roboto-Regular.ttf'),
+    bold: join(ROBOTO_DIR, 'Roboto-Medium.ttf'),
   },
-});
-// A report only needs the bundled fonts: no downloads, no other local files.
+  // Regular only: the text that can be Nepali is never bold.
+  NotoSansDevanagari: {
+    normal: join(ASSETS_DIR, 'NotoSansDevanagari-Regular.ttf'),
+  },
+};
+const FONT_FILES = Object.values(FONTS).flatMap((font) => Object.values(font));
+
+pdfmake.setFonts(FONTS);
+// A report only needs these fonts: no downloads, no other local files.
 pdfmake.setUrlAccessPolicy(() => false);
-pdfmake.setLocalAccessPolicy((path) => path.startsWith(FONT_DIR + sep));
+pdfmake.setLocalAccessPolicy((path) => FONT_FILES.includes(path));
+
+// The Devanagari block, plus the invisible joiners used inside words (र्‍या).
+const DEVANAGARI = /([\u0900-\u097F\u200C\u200D]+)/;
+
+/**
+ * pdfmake uses one font per piece of text and never falls back to another.
+ * Roboto has no Nepali letters and the Noto font has no English ones, so text
+ * that people type in is split into pieces, each with the font it needs.
+ */
+export function withFonts(text: string) {
+  return text
+    .split(DEVANAGARI)
+    .filter(Boolean)
+    .map((piece) =>
+      DEVANAGARI.test(piece)
+        ? { text: piece, font: 'NotoSansDevanagari' }
+        : { text: piece },
+    );
+}
 
 const HEADER_FILL = '#4f46e5';
 const STRIPE_FILL = '#f8fafc';
@@ -64,10 +93,18 @@ function invoicePdfDefinition(report: InvoiceReport): TDocumentDefinitions {
     const { student } = invoice;
     return [
       invoice.invoiceNumber,
-      `${student.firstName} ${student.lastName} (${student.studentCode})`,
-      student.section
-        ? `${student.className} (${student.section})`
-        : student.className,
+      {
+        text: withFonts(
+          `${student.firstName} ${student.lastName} (${student.studentCode})`,
+        ),
+      },
+      {
+        text: withFonts(
+          student.section
+            ? `${student.className} (${student.section})`
+            : student.className,
+        ),
+      },
       formatDate(invoice.issueDate),
       formatDate(invoice.dueDate),
       right(groupThousands(invoice.totalAmount)),
@@ -98,7 +135,9 @@ function invoicePdfDefinition(report: InvoiceReport): TDocumentDefinitions {
     content: [
       { text: 'Invoice report', fontSize: 16, bold: true },
       {
-        text: `Generated ${formatDateTime(report.generatedAt)}   |   Status: ${filters.status}   |   Search: ${filters.search}`,
+        text: withFonts(
+          `Generated ${formatDateTime(report.generatedAt)}   |   Status: ${filters.status}   |   Search: ${filters.search}`,
+        ),
         color: MUTED,
         margin: [0, 4, 0, 12],
       },
