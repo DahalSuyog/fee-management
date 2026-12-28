@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { ReportButtons } from "@/components/invoices/report-buttons";
 import { InvoicesTable } from "@/components/invoices-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
@@ -98,6 +99,11 @@ function InvoicesList() {
             ))}
           </Select>
           {loading && data && <Spinner className="h-5 w-5 self-center" />}
+          <ReportButtons
+            status={status}
+            search={search}
+            disabled={!data || data.meta.total === 0}
+          />
         </div>
 
         {error && <ErrorState message={error} onRetry={reload} />}

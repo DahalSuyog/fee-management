@@ -9,6 +9,7 @@ A small full-stack app for a school office. An admin manages students and fee ca
 - **Students**: create, edit, delete, search (name, code or guardian phone), filter by class and status, pagination. Student codes (`STU-0001`) are generated automatically. A student's page shows their invoices, payments and totals.
 - **Fee categories** (Tuition, Transport, ...): default amounts, an active / inactive toggle, and protection against deleting a category that is in use.
 - **Invoices**: pick a student, add fee items (the amount is prefilled from the category), and see a live total. The server calculates the total and generates numbers like `INV-2026-0001`. The list has a status filter, search and colored status badges.
+- **Invoice reports**: download the invoices as Excel (SheetJS) or PDF (pdfmake) from the Invoices page. A report has every invoice that matches the current search and status filter, not just the page on screen, plus the totals.
 - **Payments**: record full or partial payments in cash, bank transfer, cheque or online. Overpayment is blocked, and the invoice status moves UNPAID → PARTIAL → PAID on its own. Every invoice has its full payment history.
 - **Dashboard**: total students, invoiced, collected and outstanding amounts, invoice counts by status, and the latest payments. It refreshes as soon as a payment is recorded, even in another tab.
 - **API docs** with Swagger at `/api/docs`.
@@ -40,6 +41,7 @@ What the demo shows:
 | Database | PostgreSQL 16 with Prisma 7 (`@prisma/adapter-pg`), migrations in `backend/prisma/migrations` |
 | Auth | Better Auth (email and password, Google, Prisma adapter), `bcrypt` |
 | Validation | `class-validator` + `class-transformer` |
+| Reports | SheetJS (`xlsx`) for Excel, `pdfmake` for PDF, both generated on the backend |
 | Tests | Vitest (the test runner NestJS 12 ships with) |
 | Frontend | Next.js 16 (App Router) + Tailwind CSS 4, no other UI library |
 
@@ -127,6 +129,7 @@ npm test
 ```
 
 - `src/payments/payment.logic.spec.ts` covers the pure payment rules: status for nothing, part and all paid; the balance; zero, negative and more-than-2-decimal amounts rejected; overpayment rejected.
+- `src/invoices/report/invoice-report.spec.ts` covers the reports: totals, the Excel cells (numbers, dates, text that looks like a formula), PDF output, and the download route with its filters.
 - `src/auth/auth.spec.ts` runs Better Auth on an in-memory database with a fake Google: unknown Google accounts are rejected, and connecting, signing in and disconnecting work.
 - `src/payments/payments.service.spec.ts` tests the payment service against a mocked Prisma: two partial payments that add up to PAID, a partial payment followed by a rejected overpayment, a payment on a PAID invoice, and an unknown invoice (404).
 
@@ -208,6 +211,7 @@ All other routes:
 | DELETE | `/fee-categories/:id` | Delete (409 if used on an invoice) |
 | POST | `/invoices` | `{ studentId, issueDate, dueDate, notes?, items: [{ feeCategoryId, description?, amount? }] }` |
 | GET | `/invoices` | `?status=&studentId=&search=&page=&limit=`, newest first |
+| GET | `/invoices/report` | `?format=xlsx\|pdf&status=&search=`, a file with every matching invoice and the totals |
 | GET | `/invoices/:id` | Invoice with student, items, payments and `balance` |
 | POST | `/invoices/:id/payments` | `{ amount, method, reference?, paidAt?, note? }` |
 | GET | `/invoices/:id/payments` | Payment history, newest first |
@@ -226,6 +230,8 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
 │   │   ├── schema.prisma       Data model
 │   │   ├── migrations/         SQL migrations
 │   │   └── seed.ts             Admin + sample data (re-runnable)
+│   ├── assets/fonts/           Nepali font for the PDF reports
+│   ├── vendor/                 SheetJS package (see Notes)
 │   ├── prisma.config.ts        Prisma config: schema, migrations, seed command, DATABASE_URL
 │   └── src/
 │       ├── main.ts             Bootstrap: /api prefix, CORS, Better Auth handler, Swagger
@@ -236,6 +242,7 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
 │       ├── students/           Students CRUD, search, invoice summary
 │       ├── fee-categories/     Fee categories CRUD
 │       ├── invoices/           Invoice creation, numbering, list and detail
+│       │   └── report/         Excel and PDF report builders + tests
 │       ├── payments/           Payment recording, payment.logic.ts + tests
 │       └── dashboard/          Dashboard stats
 └── frontend/                   Next.js app
@@ -286,6 +293,8 @@ Where the brief left room for choice, I picked the simplest reasonable option:
 - **Google must be connected first.** Sign-up through Google is off, and so is automatic linking by matching email. The connected Gmail may differ from the admin's email. The Google tokens are not used after sign-in, and the access token is stored encrypted.
 - **Deploying.** The session cookie is `SameSite=Lax`, so the frontend and API must share a parent domain (for example `app.school.com` and `api.school.com`).
 - **Invoice numbers** use the year of the issue date (`INV-<year>-0001`) and restart at 0001 each year. They are generated inside the create transaction under a Postgres advisory lock, so two invoices can't get the same number.
+- **SheetJS is installed from `backend/vendor/`.** The `xlsx` package on npm stopped at 0.18.5, and newer versions are only published on cdn.sheetjs.com. npm 12 blocks installs from a URL by default, so the official 0.20.3 file is committed, which is one of the ways SheetJS recommends.
+- **Nepali text in PDF reports** uses Noto Sans Devanagari from `backend/assets/fonts/` (SIL Open Font License), because pdfmake's own font, Roboto, has no Devanagari letters. Deployments need the `assets/` folder next to `dist/`.
 - **Student codes** continue from the highest existing code. Deleting the newest student frees its code for the next student.
 - **Missing references in a request body** (an unknown `studentId` or `feeCategoryId` on a new invoice) return 404, like a missing id in the path. An inactive student or category returns 400.
 - **A payment on a PAID invoice** returns 400, like other rejected payment amounts.

@@ -54,17 +54,13 @@ async function parseError(response: Response): Promise<ApiError> {
 }
 
 /**
- * Calls the API with the stored token. On 401 the token is cleared and the
- * browser goes to /login; every other error is thrown as an ApiError.
- */
-/**
  * Calls the API with the session cookie. On 401 the browser goes to /login;
  * every other error is thrown as an ApiError.
  */
-export async function api<T>(
+async function request(
   path: string,
   { method = "GET", body, query }: RequestOptions = {},
-): Promise<T> {
+): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
@@ -96,6 +92,27 @@ export async function api<T>(
   }
 
   if (!response.ok) throw await parseError(response);
+  return response;
+}
+
+/** Calls the API and returns the JSON it answers with. */
+export async function api<T>(
+  path: string,
+  options?: RequestOptions,
+): Promise<T> {
+  const response = await request(path, options);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** Fetches a file from the API and saves it as `filename`. */
+export async function downloadFile(path: string, filename: string) {
+  const response = await request(path);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  // Not right away: some browsers read the URL after click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
