@@ -1,15 +1,10 @@
-export interface JwtPayload {
-  sub: string;
-  email: string;
-}
+import type { Request } from 'express';
 
 export interface AuthenticatedAdmin {
-  id: string;
-  email: string;
-}
-
-export interface AdminProfile {
   id: string;
   name: string;
   email: string;
 }
+
+/** A request that has passed through SessionAuthGuard. */
+export type AuthenticatedRequest = Request & { user?: AuthenticatedAdmin };

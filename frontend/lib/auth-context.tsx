@@ -10,17 +10,20 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { api, clearToken, getToken, setToken } from "./api";
-import type { Admin, LoginResponse } from "./types";
+import { authClient } from "./auth-client";
+import type { Admin } from "./types";
 
 interface AuthContextValue {
   admin: Admin | null;
   /** True until the stored token has been checked against /auth/me. */
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
-
+const UNREACHABLE = {
+  data: null,
+  error: { message: "Cannot reach the server. Check that the API is running." },
+};
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -33,16 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     const restoreSession = async () => {
-      let current: Admin | null = null;
-      if (getToken()) {
-        try {
-          current = await api<Admin>("/auth/me");
-        } catch {
-          clearToken();
-        }
-      }
+      const { data } = await authClient.getSession().catch(() => UNREACHABLE);
       if (!cancelled) {
-        setAdmin(current);
+        setAdmin(data?.user ?? null);
         setLoading(false);
       }
     };
@@ -53,16 +49,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    const result = await api<LoginResponse>("/auth/login", {
-      method: "POST",
-      body: { email, password },
-    });
-    setToken(result.accessToken);
-    setAdmin(result.admin);
+    const { data, error } = await authClient.signIn
+      .email({ email, password })
+      .catch(() => UNREACHABLE);
+    if (error || !data) throw new Error(error?.message ?? "Login failed");
+    setAdmin(data.user);
   }, []);
 
-  const logout = useCallback(() => {
-    clearToken();
+  const logout = useCallback(async () => {
+    const { error } = await authClient.signOut().catch(() => UNREACHABLE);
+    if (error) return; // The cookie is still valid: stay logged in.
     setAdmin(null);
     router.replace("/login");
   }, [router]);

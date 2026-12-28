@@ -8,6 +8,7 @@ const links = [
   { href: "/students", label: "Students" },
   { href: "/fee-categories", label: "Fee Categories" },
   { href: "/invoices", label: "Invoices" },
+  { href: "/account", label: "Account" },
 ];
 
 export function Sidebar() {

@@ -19,10 +19,6 @@ export interface Admin {
   email: string;
 }
 
-export interface LoginResponse {
-  accessToken: string;
-  admin: Admin;
-}
 
 export interface PaginationMeta {
   page: number;

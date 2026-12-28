@@ -6,10 +6,10 @@ export function setupSwagger(app: INestApplication) {
     .setTitle('School Fee Management API')
     .setDescription(
       'Manage students, fee categories, invoices and payments. ' +
-        'Log in with POST /api/auth/login, then click Authorize and paste the accessToken.',
+        'Log in through the web app first: the session cookie is then sent from this page too.',
     )
     .setVersion('1.0')
-    .addBearerAuth()
+    .addCookieAuth('better-auth.session_token')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

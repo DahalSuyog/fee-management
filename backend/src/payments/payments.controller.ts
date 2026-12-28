@@ -8,7 +8,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -31,7 +31,7 @@ import { RecordPaymentResponseDto } from './dto/record-payment-response.dto.js';
 import { PaymentsService } from './payments.service.js';
 
 @ApiTags('Payments')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @ApiAuthErrors()
 @Controller()
 export class PaymentsController {

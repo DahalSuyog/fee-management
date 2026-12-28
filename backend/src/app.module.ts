@@ -4,7 +4,7 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
-import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
+import { SessionAuthGuard} from './auth/guards/session-auth.guard.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { FeeCategoriesModule } from './fee-categories/fee-categories.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -36,7 +36,7 @@ import { StudentsModule } from './students/students.module.js';
       }),
     },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: SessionAuthGuard },
   ],
 })
 export class AppModule {}

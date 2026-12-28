@@ -4,6 +4,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
 import { setupSwagger } from './swagger.js';
+import { toNodeHandler } from 'better-auth/node';
+import { AUTH, type Auth } from './auth/auth.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -22,6 +24,9 @@ async function bootstrap() {
     origin: config.get<string>('CORS_ORIGIN', 'http://localhost:3000'),
     credentials: true,
   });
+
+  // After CORS, before Nest's body parser (which is added in app.listen()).
+  app.use('/api/auth', toNodeHandler(app.get<Auth>(AUTH)));
 
   setupSwagger(app);
 

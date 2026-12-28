@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -10,7 +10,7 @@ import { DashboardService } from './dashboard.service.js';
 import { DashboardStatsDto } from './dto/dashboard-stats.dto.js';
 
 @ApiTags('Dashboard')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @ApiAuthErrors()
 @Controller('dashboard')
 export class DashboardController {
