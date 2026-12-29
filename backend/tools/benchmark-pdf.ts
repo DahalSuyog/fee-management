@@ -14,6 +14,29 @@ const searches = new Map([
   ['100000', 'PDFT-'],
 ]);
 
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
+function printMetrics(metrics: Record<string, number>, invoiceCount: number) {
+  const rows = [
+    ['Metric', `${number.format(invoiceCount)} invoices`],
+    ['Database fetch', `${number.format(metrics.databaseMs)} ms`],
+    ['Data preparation', `${number.format(metrics.preparationMs)} ms`],
+    ['PDF generation', `${number.format(metrics.pdfMs)} ms`],
+    ['Total time', `${number.format(metrics.totalMs)} ms`],
+    ['CPU time', `${number.format(metrics.cpuMs)} ms`],
+    ['Process peak memory', `${number.format(metrics.processPeakMiB)} MiB`],
+    ['PDF size', `${number.format(metrics.pdfBytes / 1000)} KB`],
+    ['Pages', number.format(metrics.pages)],
+  ];
+  const left = Math.max(...rows.map(([label]) => label.length));
+  const right = Math.max(...rows.map(([, value]) => value.length));
+  const lines = rows.map(
+    ([label, value]) => `| ${label.padEnd(left)} | ${value.padStart(right)} |`,
+  );
+  lines.splice(1, 0, `|${'-'.repeat(left + 2)}|${'-'.repeat(right + 2)}|`);
+  console.log(lines.join('\n'));
+}
+
 async function main() {
   const {
     positionals: [size, ...extra],
@@ -43,9 +66,9 @@ async function main() {
   try {
     await prisma.$connect();
     for (let i = 1; i <= runs; i++) {
-      console.log(`Run ${i}/${runs} — ${size} invoices matching ${search}`);
+      console.log(`Run ${i}/${runs} — Search "${search}"`);
       const { metrics, pdf } = await measure(service, search, Number(size));
-      console.table(metrics);
+      printMetrics(metrics, Number(size));
       results.push(metrics);
       if (saveAll && i === runs) finalPdf = pdf;
     }
@@ -63,7 +86,7 @@ async function main() {
       ]),
     );
     console.log('Median of runs 2–6');
-    console.table(warmMedian);
+    printMetrics(warmMedian, Number(size));
   }
 
   if (values.save || saveAll) {
