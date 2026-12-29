@@ -1,0 +1,276 @@
+{
+  "schemas": [
+    [
+      {
+        "name": "title",
+        "type": "text",
+        "content": "Invoice report",
+        "position": {
+          "x": 12,
+          "y": 12
+        },
+        "width": 150,
+        "height": 8,
+        "rotate": 0,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "fontSize": 16,
+        "lineHeight": 1,
+        "characterSpacing": 0,
+        "fontColor": "#0f172a",
+        "fontName": "Mukta Bold",
+        "backgroundColor": "",
+        "opacity": 1,
+        "strikethrough": false,
+        "underline": false,
+        "required": false,
+        "readOnly": false
+      },
+      {
+        "name": "filters",
+        "type": "text",
+        "content": "Generated {generatedAt}   |   Status: {statusFilter}   |   Search: {searchFilter}",
+        "position": {
+          "x": 12,
+          "y": 20
+        },
+        "width": 273,
+        "height": 6,
+        "rotate": 0,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "fontSize": 9,
+        "lineHeight": 1,
+        "characterSpacing": 0,
+        "fontColor": "#64748b",
+        "fontName": "Mukta",
+        "backgroundColor": "",
+        "opacity": 1,
+        "strikethrough": false,
+        "underline": false,
+        "required": false,
+        "readOnly": false
+      },
+      {
+        "name": "invoices",
+        "type": "table",
+        "position": {
+          "x": 12,
+          "y": 29
+        },
+        "width": 273,
+        "height": 12.35,
+        "content": "[[\"{invoiceNumber}\",\"{studentName} ({studentCode})\",\"{class}\",\"{issueDate}\",\"{dueDate}\",\"{total}\",\"{paid}\",\"{balance}\",\"{status}\"]]",
+        "showHead": true,
+        "repeatHead": true,
+        "head": [
+          "Invoice",
+          "Student",
+          "Class",
+          "Issued",
+          "Due",
+          "Total (Rs.)",
+          "Paid (Rs.)",
+          "Balance (Rs.)",
+          "Status"
+        ],
+        "headWidthPercentages": [
+          10,
+          27.5,
+          11,
+          8.5,
+          8.5,
+          9.5,
+          9.5,
+          9.5,
+          6
+        ],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#cbd5e1"
+        },
+        "headStyles": {
+          "fontName": "Mukta Bold",
+          "fontSize": 9,
+          "characterSpacing": 0,
+          "alignment": "left",
+          "verticalAlignment": "middle",
+          "lineHeight": 1,
+          "fontColor": "#ffffff",
+          "borderColor": "#cbd5e1",
+          "backgroundColor": "#4f46e5",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0.2,
+            "left": 0
+          },
+          "padding": {
+            "top": 1.4,
+            "right": 2,
+            "bottom": 1.4,
+            "left": 2
+          }
+        },
+        "bodyStyles": {
+          "fontName": "Mukta",
+          "fontSize": 9,
+          "characterSpacing": 0,
+          "alignment": "left",
+          "verticalAlignment": "middle",
+          "lineHeight": 1,
+          "fontColor": "#0f172a",
+          "borderColor": "#cbd5e1",
+          "backgroundColor": "",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0.2,
+            "left": 0
+          },
+          "padding": {
+            "top": 1.4,
+            "right": 2,
+            "bottom": 1.4,
+            "left": 2
+          },
+          "alternateBackgroundColor": "#f8fafc"
+        },
+        "columnStyles": {
+          "alignment": {
+            "5": "right",
+            "6": "right",
+            "7": "right"
+          }
+        },
+        "required": false,
+        "readOnly": false
+      },
+      {
+        "name": "totals",
+        "type": "table",
+        "position": {
+          "x": 12,
+          "y": 43
+        },
+        "width": 273,
+        "height": 6.18,
+        "content": "[[\"Total ({invoiceCount})\",\"{totalInvoiced}\",\"{totalPaid}\",\"{totalBalance}\",\"\"]]",
+        "showHead": false,
+        "repeatHead": false,
+        "head": [
+          "",
+          "Total (Rs.)",
+          "Paid (Rs.)",
+          "Balance (Rs.)",
+          ""
+        ],
+        "headWidthPercentages": [
+          65.5,
+          9.5,
+          9.5,
+          9.5,
+          6
+        ],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#cbd5e1"
+        },
+        "headStyles": {
+          "fontName": "Mukta Bold",
+          "fontSize": 9,
+          "characterSpacing": 0,
+          "alignment": "left",
+          "verticalAlignment": "middle",
+          "lineHeight": 1,
+          "fontColor": "#ffffff",
+          "borderColor": "#cbd5e1",
+          "backgroundColor": "#4f46e5",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0.2,
+            "left": 0
+          },
+          "padding": {
+            "top": 1.4,
+            "right": 2,
+            "bottom": 1.4,
+            "left": 2
+          }
+        },
+        "bodyStyles": {
+          "fontName": "Mukta Bold",
+          "fontSize": 9,
+          "characterSpacing": 0,
+          "alignment": "left",
+          "verticalAlignment": "middle",
+          "lineHeight": 1,
+          "fontColor": "#0f172a",
+          "borderColor": "#cbd5e1",
+          "backgroundColor": "",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0.2,
+            "left": 0
+          },
+          "padding": {
+            "top": 1.4,
+            "right": 2,
+            "bottom": 1.4,
+            "left": 2
+          },
+          "alternateBackgroundColor": ""
+        },
+        "columnStyles": {
+          "alignment": {
+            "1": "right",
+            "2": "right",
+            "3": "right"
+          }
+        },
+        "required": false,
+        "readOnly": false
+      }
+    ]
+  ],
+  "basePdf": {
+    "width": 297,
+    "height": 210,
+    "padding": [
+      12,
+      12,
+      16,
+      12
+    ],
+    "staticSchema": [
+      {
+        "name": "pageNumber",
+        "type": "text",
+        "content": "Page {currentPage} of {totalPages}",
+        "position": {
+          "x": 225,
+          "y": 198
+        },
+        "width": 60,
+        "height": 6,
+        "rotate": 0,
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "fontSize": 8,
+        "lineHeight": 1,
+        "characterSpacing": 0,
+        "fontColor": "#64748b",
+        "fontName": "Mukta",
+        "backgroundColor": "",
+        "opacity": 1,
+        "strikethrough": false,
+        "underline": false,
+        "required": false,
+        "readOnly": false
+      }
+    ]
+  },
+  "pdfmeVersion": "6.2.8"
+}
