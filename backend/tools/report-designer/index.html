@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Report designer</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <select id="report" title="Report"></select>
+      <select id="part" title="Part of the page to edit">
+        <option value="body">Page content</option>
+        <option value="static">Header and footer</option>
+      </select>
+      <button id="save">Save</button>
+      <button id="preview">Preview PDF</button>
+      <select id="rows" title="Sample rows in the preview">
+        <option value="3">3 rows</option>
+        <option value="60">60 rows</option>
+        <option value="0">No rows</option>
+      </select>
+      <span id="status" role="status"></span>
+    </header>
+    <div id="placeholders"></div>
+    <main id="designer"></main>
+    <dialog id="dialog">
+      <form method="dialog"><button>Close preview</button></form>
+      <iframe id="pdf" title="PDF preview"></iframe>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
