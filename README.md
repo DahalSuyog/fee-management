@@ -9,7 +9,7 @@ A small full-stack app for a school office. An admin manages students and fee ca
 - **Students**: create, edit, delete, search (name, code or guardian phone), filter by class and status, pagination. Student codes (`STU-0001`) are generated automatically. A student's page shows their invoices, payments and totals.
 - **Fee categories** (Tuition, Transport, ...): default amounts, an active / inactive toggle, and protection against deleting a category that is in use.
 - **Invoices**: pick a student, add fee items (the amount is prefilled from the category), and see a live total. The server calculates the total and generates numbers like `INV-2026-0001`. The list has a status filter, search and colored status badges.
-- **Invoice reports**: download the invoices as Excel (SheetJS) or PDF (pdfmake) from the Invoices page. A report has every invoice that matches the current search and status filter, not just the page on screen, plus the totals.
+- **Invoice reports**: download the invoices as Excel (SheetJS) or PDF (pdfme) from the Invoices page. A report has every invoice that matches the current search and status filter, not just the page on screen, plus the totals.
 - **Payments**: record full or partial payments in cash, bank transfer, cheque or online. Overpayment is blocked, and the invoice status moves UNPAID → PARTIAL → PAID on its own. Every invoice has its full payment history.
 - **Dashboard**: total students, invoiced, collected and outstanding amounts, invoice counts by status, and the latest payments. It refreshes as soon as a payment is recorded, even in another tab.
 - **API docs** with Swagger at `/api/docs`.
@@ -41,7 +41,7 @@ What the demo shows:
 | Database | PostgreSQL 16 with Prisma 7 (`@prisma/adapter-pg`), migrations in `backend/prisma/migrations` |
 | Auth | Better Auth (email and password, Google, Prisma adapter), `bcrypt` |
 | Validation | `class-validator` + `class-transformer` |
-| Reports | SheetJS (`xlsx`) for Excel, `pdfmake` for PDF, both generated on the backend |
+| Reports | SheetJS (`xlsx`) for Excel, `pdfme` for PDF, both generated on the backend. The PDF layout is made in a drag-and-drop designer |
 | Tests | Vitest (the test runner NestJS 12 ships with) |
 | Frontend | Next.js 16 (App Router) + Tailwind CSS 4, no other UI library |
 
@@ -121,6 +121,26 @@ The seed creates one admin from the values in `backend/.env`:
 
 The seed also loads sample data: 6 fee categories, 20 students (2 of them inactive) and 25 invoices with payments, so there are UNPAID, PARTIAL and PAID invoices to look at. You can run it again at any time: it clears the students, fee categories, invoices and payments first, then reloads them. It also recreates the admin, which logs that admin out.
 
+## Report designer
+
+The layout of the PDF report is edited in the browser, by dragging elements on the page. It is a tool for developers: it runs only on your computer and is not part of the app.
+
+```bash
+cd backend
+npm run designer
+```
+
+This opens http://127.0.0.1:5180. It needs neither the API nor the database.
+
+- **Add** an element by dragging it from the left bar onto the page. **Double-click** a text or a table cell to change it.
+- **Placeholders** such as `{studentName}` print the real data. Click one at the top to copy it, then paste it into a text or a cell.
+- **The `invoices` table** has one row, which is repeated for every invoice. Its columns can be removed, reordered and combined, but keep the name `invoices`: it links the table to the data.
+- **Header and footer** (second list at the top) edits what repeats on every page, such as the page number.
+- **Preview PDF** shows sample data drawn by the same code as the real report. Use 60 rows to check the page breaks.
+- **Save** writes `backend/assets/reports/invoice-report.json`. The next download uses it, without a restart. Commit the file to keep the change.
+
+To print a new value, add it to `invoicePdfData` in `src/invoices/report/invoice-report.pdf.ts`. To add a report, create its layout file in `assets/reports/` and add it to `tools/report-designer/samples.ts`. The page size and margins are in `basePdf` in the layout file, in millimetres.
+
 ## Running tests
 
 ```bash
@@ -130,6 +150,7 @@ npm test
 
 - `src/payments/payment.logic.spec.ts` covers the pure payment rules: status for nothing, part and all paid; the balance; zero, negative and more-than-2-decimal amounts rejected; overpayment rejected.
 - `src/invoices/report/invoice-report.spec.ts` covers the reports: totals, the Excel cells (numbers, dates, text that looks like a formula), PDF output, and the download route with its filters.
+- `src/common/reports/fill-template.spec.ts` covers how the report data is put into a PDF layout.
 - `src/auth/auth.spec.ts` runs Better Auth on an in-memory database with a fake Google: unknown Google accounts are rejected, and connecting, signing in and disconnecting work.
 - `src/payments/payments.service.spec.ts` tests the payment service against a mocked Prisma: two partial payments that add up to PAID, a partial payment followed by a rejected overpayment, a payment on a PAID invoice, and an unknown invoice (404).
 
@@ -230,14 +251,16 @@ Lists that are paginated return `{ data: [...], meta: { page, limit, total, tota
 │   │   ├── schema.prisma       Data model
 │   │   ├── migrations/         SQL migrations
 │   │   └── seed.ts             Admin + sample data (re-runnable)
-│   ├── assets/fonts/           Nepali font for the PDF reports
+│   ├── assets/fonts/           Mukta font (English and Nepali) for the PDF reports
+│   ├── assets/reports/         PDF layouts, made with the report designer
+│   ├── tools/report-designer/  Drag-and-drop designer for the PDF layouts (developers only)
 │   ├── vendor/                 SheetJS package (see Notes)
 │   ├── prisma.config.ts        Prisma config: schema, migrations, seed command, DATABASE_URL
 │   └── src/
 │       ├── main.ts             Bootstrap: /api prefix, CORS, Better Auth handler, Swagger
 │       ├── app.module.ts       Global ValidationPipe, exception filter, session guard
 │       ├── auth/               Better Auth config, global session guard, @Public()
-│       ├── common/             Error filter, pagination, money helpers, validators
+│       ├── common/             Error filter, pagination, money helpers, validators, PDF rendering
 │       ├── prisma/             PrismaService (global)
 │       ├── students/           Students CRUD, search, invoice summary
 │       ├── fee-categories/     Fee categories CRUD
@@ -294,7 +317,8 @@ Where the brief left room for choice, I picked the simplest reasonable option:
 - **Deploying.** The session cookie is `SameSite=Lax`, so the frontend and API must share a parent domain (for example `app.school.com` and `api.school.com`).
 - **Invoice numbers** use the year of the issue date (`INV-<year>-0001`) and restart at 0001 each year. They are generated inside the create transaction under a Postgres advisory lock, so two invoices can't get the same number.
 - **SheetJS is installed from `backend/vendor/`.** The `xlsx` package on npm stopped at 0.18.5, and newer versions are only published on cdn.sheetjs.com. npm 12 blocks installs from a URL by default, so the official 0.20.3 file is committed, which is one of the ways SheetJS recommends.
-- **Nepali text in PDF reports** uses Noto Sans Devanagari from `backend/assets/fonts/` (SIL Open Font License), because pdfmake's own font, Roboto, has no Devanagari letters. Deployments need the `assets/` folder next to `dist/`.
+- **Nepali text in PDF reports** uses Mukta from `backend/assets/fonts/` (SIL Open Font License). pdfme uses one font per text, so the font needs both English and Nepali letters. Deployments need the `assets/` folder next to `dist/`.
+- **The backend fills in the report data, not pdfme.** pdfme evaluates the values it is given: `1500.00` becomes 1500, and a search for `{1+1}` becomes 2. `common/reports/fill-template.ts` puts the values in as plain text instead.
 - **Student codes** continue from the highest existing code. Deleting the newest student frees its code for the next student.
 - **Missing references in a request body** (an unknown `studentId` or `feeCategoryId` on a new invoice) return 404, like a missing id in the path. An inactive student or category returns 400.
 - **A payment on a PAID invoice** returns 400, like other rejected payment amounts.
