@@ -143,20 +143,27 @@ To print a new value, add it to `invoicePdfData` in `src/invoices/report/invoice
 
 ## Benchmark invoice PDFs
 
-Run from `backend/` with `DATABASE_URL` configured for a local test database containing the dummy invoices numbered `PDFT-00000` through `PDFT-99999`. The benchmark reads existing records and keeps the generated PDF in memory. It does not seed the database or require a running API.
+Run from `backend/` with `DATABASE_URL` configured for a local test database containing the dummy invoices numbered `PDFT-00000` through `PDFT-99999`. The benchmark reads existing records and prints results to the terminal by default. It does not seed the database or require a running API.
 
 ```bash
 cd backend
 npm run benchmark:pdf -- 100
 npm run benchmark:pdf -- 100 --repeat
-npm run benchmark:pdf -- 1000
+npm run benchmark:pdf -- 1000 --save
+npm run benchmark:pdf -- 1000 --save-all
 npm run benchmark:pdf -- 10000
 npm run benchmark:pdf -- 100000
 ```
 
 Start small. The largest runs can consume gigabytes of memory and may exceed the Node heap limit. Each size uses the normal invoice search with the corresponding prefix (`PDFT-000`, `PDFT-00`, `PDFT-0`, or `PDFT-`). A count mismatch stops the run before rendering. Search time depends on the entire database, even for a small result.
 
-By default the tool runs once. Add `--repeat` for one initial run followed by five more runs and their per-metric medians.
+By default the tool runs once. Add `--repeat` for one initial run followed by five more runs and their per-metric medians. Excluding the initial run reduces the influence of startup costs such as loading fonts.
+
+- `--save` writes a timestamped JSON report to `backend/benchmark-output/reports/` with the invoice count, search prefix, start time, and every run’s metrics.
+- `--save-all` also writes the final run’s PDF to `backend/benchmark-output/pdfs/`. The JSON identifies the matching filename and run number.
+- Either save option works with `--repeat`. The JSON then includes all six runs and the median of runs 2–6 for each metric.
+
+Files are written after timing ends. The tool creates the output directories as needed and prints the saved paths. Git ignores these local files.
 
 | Metric | Meaning |
 | --- | --- |

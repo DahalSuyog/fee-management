@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { ConfigService } from '@nestjs/config';
 import { PDFDocument } from '@pdfme/pdf-lib';
 import { InvoicesService } from '../src/invoices/invoices.service.js';
@@ -12,43 +15,83 @@ const searches = new Map([
 ]);
 
 async function main() {
-  const [size, mode, ...extra] = process.argv.slice(2);
+  const {
+    positionals: [size, ...extra],
+    values,
+  } = parseArgs({
+    allowPositionals: true,
+    options: {
+      repeat: { type: 'boolean' },
+      save: { type: 'boolean' },
+      'save-all': { type: 'boolean' },
+    },
+  });
   const search = searches.get(size);
-  if (!search || (mode !== undefined && mode !== '--repeat') || extra.length) {
+  const saveAll = values['save-all'];
+  if (!search || extra.length || (values.save && saveAll)) {
     throw new Error(
-      'Usage: npm run benchmark:pdf -- 100|1000|10000|100000 [--repeat]',
+      'Usage: npm run benchmark:pdf -- 100|1000|10000|100000 [--repeat] [--save | --save-all]',
     );
   }
 
   const prisma = new PrismaService(new ConfigService());
   const service = new InvoicesService(prisma);
-  const results = [];
+  const startedAt = new Date().toISOString();
+  const runs = values.repeat ? 6 : 1;
+  const results: Record<string, number>[] = [];
+  let finalPdf: Buffer | undefined;
   try {
     await prisma.$connect();
-    const runs = mode === '--repeat' ? 6 : 1;
-    for (let i = 0; i < runs; i++) {
-      console.log(`Run ${i + 1}/${runs} — ${size} invoices matching ${search}`);
-      const result = await measure(service, search, Number(size));
-      console.table(result);
-      results.push(result);
-    }
-    if (runs > 1) {
-      const warm = results.slice(1);
-      console.log('Median of runs 2–6');
-      console.table(
-        Object.fromEntries(
-          Object.keys(warm[0]).map((key) => [
-            key,
-            warm
-              .map((row) => row[key as keyof typeof row])
-              .sort((a, b) => a - b)[2],
-          ]),
-        ),
-      );
+    for (let i = 1; i <= runs; i++) {
+      console.log(`Run ${i}/${runs} — ${size} invoices matching ${search}`);
+      const { metrics, pdf } = await measure(service, search, Number(size));
+      console.table(metrics);
+      results.push(metrics);
+      if (saveAll && i === runs) finalPdf = pdf;
     }
   } finally {
     await prisma.$disconnect();
   }
+
+  let warmMedian;
+  if (values.repeat) {
+    const warm = results.slice(1);
+    warmMedian = Object.fromEntries(
+      Object.keys(warm[0]).map((key) => [
+        key,
+        warm.map((row) => row[key]).sort((a, b) => a - b)[2],
+      ]),
+    );
+    console.log('Median of runs 2–6');
+    console.table(warmMedian);
+  }
+
+  if (values.save || saveAll) {
+    const id = `${size}-${startedAt.replaceAll(':', '-')}`;
+    const pdfFile = finalPdf ? `invoices-${id}.pdf` : undefined;
+    const report = {
+      startedAt,
+      invoiceCount: Number(size),
+      search,
+      runs: results,
+      warmMedian,
+      pdf: pdfFile ? { file: pdfFile, run: runs } : undefined,
+    };
+    if (finalPdf && pdfFile) await saveFile('pdfs', pdfFile, finalPdf);
+    await saveFile(
+      'reports',
+      `benchmark-${id}.json`,
+      JSON.stringify(report, null, 2) + '\n',
+    );
+  }
+}
+
+async function saveFile(folder: string, name: string, data: string | Buffer) {
+  const dir = join(import.meta.dirname, '..', 'benchmark-output', folder);
+  await mkdir(dir, { recursive: true });
+  const path = join(dir, name);
+  await writeFile(path, data, { flag: 'wx' });
+  console.log(`Saved ${path}`);
 }
 
 async function measure(
@@ -82,7 +125,7 @@ async function measure(
   const peak = process.resourceUsage().maxRSS;
   const pages = (await PDFDocument.load(pdf)).getPageCount();
   const round = (value: number) => Number(value.toFixed(2));
-  return {
+  const metrics = {
     databaseMs: round(fetched - start),
     preparationMs: round(prepared - fetched),
     pdfMs: round(end - prepared),
@@ -92,6 +135,7 @@ async function measure(
     pdfBytes: pdf.length,
     pages,
   };
+  return { metrics, pdf };
 }
 
 main().catch((error: unknown) => {
