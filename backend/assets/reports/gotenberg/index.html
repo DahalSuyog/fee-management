@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; font-src 'self' file:">
+<link rel="stylesheet" href="invoice.css">
+<title>Invoice report</title>
+<h1>Invoice report</h1>
+<p>Generated {generatedAt} | Status: {statusFilter} | Search: {searchFilter}</p>
+<table>
+<colgroup><col><col><col><col><col><col><col><col><col></colgroup>
+<thead><tr><th>Invoice</th><th>Student</th><th>Class</th><th>Issued</th><th>Due</th><th>Total (Rs.)</th><th>Paid (Rs.)</th><th>Balance (Rs.)</th><th>Status</th></tr></thead>
+<tbody>{rows}</tbody>
+<tbody><tr class="total"><td colspan="5">Total ({invoiceCount})</td><td>{totalInvoiced}</td><td>{totalPaid}</td><td>{totalBalance}</td><td></td></tr></tbody>
+</table>

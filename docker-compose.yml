@@ -1,4 +1,21 @@
 services:
+  gotenberg:
+    profiles: ["pdf"]
+    image: gotenberg/gotenberg:8.25.0
+    ports:
+      - "127.0.0.1:3001:3000"
+    mem_limit: 2048m
+    memswap_limit: 2048m
+    cpus: 2
+    command:
+      - gotenberg
+      - --api-timeout=60s
+      - --chromium-restart-after=100
+      - --chromium-max-queue-size=16
+      - --chromium-disable-javascript=true
+      - --chromium-allow-list=^file:///tmp/
+      - --libreoffice-disable-routes=true
+
   postgres:
     image: postgres:16-alpine
     container_name: school_fees_db

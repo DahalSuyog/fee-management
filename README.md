@@ -9,7 +9,7 @@ A small full-stack app for a school office. An admin manages students and fee ca
 - **Students**: create, edit, delete, search (name, code or guardian phone), filter by class and status, pagination. Student codes (`STU-0001`) are generated automatically. A student's page shows their invoices, payments and totals.
 - **Fee categories** (Tuition, Transport, ...): default amounts, an active / inactive toggle, and protection against deleting a category that is in use.
 - **Invoices**: pick a student, add fee items (the amount is prefilled from the category), and see a live total. The server calculates the total and generates numbers like `INV-2026-0001`. The list has a status filter, search and colored status badges.
-- **Invoice reports**: download the invoices as Excel (SheetJS) or PDF (pdfme) from the Invoices page. A report has every invoice that matches the current search and status filter, not just the page on screen, plus the totals.
+- **Invoice reports**: download the invoices as Excel (SheetJS) or PDF (pdfme by default) from the Invoices page. A report has every invoice that matches the current search and status filter, not just the page on screen, plus the totals.
 - **Payments**: record full or partial payments in cash, bank transfer, cheque or online. Overpayment is blocked, and the invoice status moves UNPAID → PARTIAL → PAID on its own. Every invoice has its full payment history.
 - **Dashboard**: total students, invoiced, collected and outstanding amounts, invoice counts by status, and the latest payments. It refreshes as soon as a payment is recorded, even in another tab.
 - **API docs** with Swagger at `/api/docs`.
@@ -172,8 +172,30 @@ Files are written after timing ends. The tool creates the output directories as 
 | `pdfMs` | PDF formatting, layout loading, rendering and buffer creation |
 | `totalMs` | Elapsed time from service call to finished buffer, excluding HTTP and file transfer |
 | `cpuMs` | Node process user and system CPU time during the call, excluding PostgreSQL. Parallel threads can make this exceed elapsed time |
-| `processPeakMiB` | Peak resident memory of the whole benchmark process up to completion of the buffer, including startup and earlier runs. Use separate commands to compare peaks |
+| `processPeakMiB` | Peak resident memory of the whole benchmark process up to completion of the buffer, including startup and earlier runs. Each engine has its own process |
 | `pdfBytes`, `pages` | File size and page count. Page counting runs after timing ends |
+
+### Optional Gotenberg experiment
+
+The default remains `PDF_ENGINE=pdfme`. Only the backend can select an engine. The authenticated download endpoint, filename, filters, XLSX, preview and designer are unchanged. Gotenberg has a separate [HTML template and stylesheet](backend/assets/reports/gotenberg). Review both layouts after changing columns or formatting. A failed conversion returns an error without retrying with another engine.
+
+From the repository root, run `docker compose up -d gotenberg` and check `curl -fsS http://127.0.0.1:3001/health`. Ordinary Compose startup skips this profile. For a host-run backend use `GOTENBERG_URL=http://127.0.0.1:3001` and `GOTENBERG_TIMEOUT_MS=65000`. Run `PDF_ENGINE=gotenberg npm run start:dev` from `backend/` to test downloads manually. Stop the optional service with `docker compose stop gotenberg` from the root.
+
+For the comparison use Linux, Node 24, installed backend dependencies, Poppler (`pdftotext`), and an existing local test database. Use Docker Compose and readable cgroup v2 counters for container accounting. With native PostgreSQL the default group is `/sys/fs/cgroup/system.slice/system-postgresql.slice`. Override with `BENCH_PG_CGROUP` if needed. Check the recorded group belongs to the configured database. Only the driver runs Docker inspection commands.
+
+```bash
+cd backend
+npm run benchmark:pdf -- 100 --engine both --save-all
+npm run benchmark:pdf -- 1000 --engine both --repeat --save
+npm run benchmark:pdf -- 1000 --engine both --renderer --save
+npm run benchmark:pdf -- 1000 --engine both --concurrency 2
+npm run benchmark:pdf:load -- 1000 --engine both --concurrency 5 --repeat --save
+node tools/pdf/check-layout.mjs
+```
+
+The CLI flag overrides the configured engine. Each round runs 1–10 simultaneous requests per engine. The driver compiles Nest with decorator metadata before starting isolated workers. `--renderer` reuses one ordered report in memory. The service and HTTP modes requery and verify the same fixture before rendering. Keep the database unchanged throughout. For load tests set `BENCH_EMAIL` and `BENCH_PASSWORD` in the ignored local environment or use the existing test-only `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`. Better Auth must be configured locally. The driver starts loopback servers on free ports, signs in, validates ordinary reads, signs out and shuts them down. Do not use production credentials. The layout check uses synthetic fixtures after the build and writes local PDFs.
+
+JSON includes raw requests and samples, wall time, combined CPU per validated report, memory in MiB, and differences relative to pdfme. A failed batch exits nonzero. Avoid stress runs on a busy PC. The preflight checks available memory and the sampler stops workers under memory pressure. See [measurements, limitations and reproduction commands](ideas/gotenberg-pdfme-benchmark-results.md).
 
 ## Running tests
 

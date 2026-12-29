@@ -22,6 +22,7 @@
     "postinstall": "prisma generate",
     "seed": "prisma db seed",
     "benchmark:pdf": "node --import tsx tools/benchmark-pdf.ts",
+    "benchmark:pdf:load": "node --import tsx tools/benchmark-pdf.ts --load",
     "designer": "vite --config tools/report-designer/vite.config.ts --open"
   },
   "dependencies": {

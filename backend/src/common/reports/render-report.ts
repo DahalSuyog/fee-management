@@ -37,13 +37,23 @@ export async function loadTemplate(name: string): Promise<Template> {
 export async function renderReport(
   layout: Template,
   data: ReportData,
+  metrics: Record<string, number> = {},
 ): Promise<Buffer> {
+  const start = performance.now();
   const { template, input } = fillTemplate(layout, data);
+  const filled = performance.now();
+  const font = await (fonts ??= loadFonts());
+  const ready = performance.now();
   const pdf = await generate({
     template,
     inputs: [input],
     plugins: REPORT_PLUGINS,
-    options: { font: await (fonts ??= loadFonts()) },
+    options: { font },
+  });
+  Object.assign(metrics, {
+    fillMs: filled - start,
+    assetsMs: ready - filled,
+    conversionMs: performance.now() - ready,
   });
   return Buffer.from(pdf);
 }

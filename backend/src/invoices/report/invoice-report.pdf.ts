@@ -1,3 +1,8 @@
+import {
+  convert,
+  pdfEngine,
+  type Phases,
+} from '../../common/reports/pdf-engine.js';
 import type { ReportData } from '../../common/reports/fill-template.js';
 import {
   loadTemplate,
@@ -18,11 +23,18 @@ const groupThousands = (value: string) =>
  * The layout is assets/reports/invoice-report.json. Edit it with
  * `npm run designer`, not by hand.
  */
-export async function buildInvoicePdf(report: InvoiceReport): Promise<Buffer> {
-  return renderReport(
-    await loadTemplate('invoice-report'),
-    invoicePdfData(report),
-  );
+export async function buildInvoicePdf(
+  report: InvoiceReport,
+  metrics: Phases = {},
+): Promise<Buffer> {
+  const start = performance.now();
+  const data = invoicePdfData(report);
+  const formatted = performance.now();
+  metrics.formatMs = formatted - start;
+  if (pdfEngine() === 'gotenberg') return convert(data, metrics);
+  const layout = await loadTemplate('invoice-report');
+  metrics.templateMs = performance.now() - formatted;
+  return renderReport(layout, data, metrics);
 }
 
 /** Every placeholder the layout can use. Add one here to use it in the designer. */
