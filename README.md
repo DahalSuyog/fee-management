@@ -141,6 +141,33 @@ This opens http://127.0.0.1:5180. It needs neither the API nor the database.
 
 To print a new value, add it to `invoicePdfData` in `src/invoices/report/invoice-report.pdf.ts`. To add a report, create its layout file in `assets/reports/` and add it to `tools/report-designer/samples.ts`. The page size and margins are in `basePdf` in the layout file, in millimetres.
 
+## Benchmark invoice PDFs
+
+Run from `backend/` with `DATABASE_URL` configured for a local test database containing the dummy invoices numbered `PDFT-00000` through `PDFT-99999`. The benchmark reads existing records and keeps the generated PDF in memory. It does not seed the database or require a running API.
+
+```bash
+cd backend
+npm run benchmark:pdf -- 100
+npm run benchmark:pdf -- 100 --repeat
+npm run benchmark:pdf -- 1000
+npm run benchmark:pdf -- 10000
+npm run benchmark:pdf -- 100000
+```
+
+Start small. The largest runs can consume gigabytes of memory and may exceed the Node heap limit. Each size uses the normal invoice search with the corresponding prefix (`PDFT-000`, `PDFT-00`, `PDFT-0`, or `PDFT-`). A count mismatch stops the run before rendering. Search time depends on the entire database, even for a small result.
+
+By default the tool runs once. Add `--repeat` for one initial run followed by five more runs and their per-metric medians.
+
+| Metric | Meaning |
+| --- | --- |
+| `databaseMs` | Elapsed time through the filtered Prisma query, including fetching students |
+| `preparationMs` | Invoice mapping, balances and totals |
+| `pdfMs` | PDF formatting, layout loading, rendering and buffer creation |
+| `totalMs` | Elapsed time from service call to finished buffer, excluding HTTP and file transfer |
+| `cpuMs` | Node process user and system CPU time during the call, excluding PostgreSQL. Parallel threads can make this exceed elapsed time |
+| `processPeakMiB` | Peak resident memory of the whole benchmark process up to completion of the buffer, including startup and earlier runs. Use separate commands to compare peaks |
+| `pdfBytes`, `pages` | File size and page count. Page counting runs after timing ends |
+
 ## Running tests
 
 ```bash

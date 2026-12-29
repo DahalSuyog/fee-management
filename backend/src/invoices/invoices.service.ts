@@ -68,19 +68,21 @@ export class InvoicesService {
   }
 
   /** Every invoice that matches the list filters, as an Excel or PDF file. */
-  async createReport({
-    format,
-    ...filters
-  }: InvoiceReportQueryDto): Promise<Buffer> {
+  async createReport(
+    { format, ...filters }: InvoiceReportQueryDto,
+    observer?: { fetched(rows: number): void; prepared(): void },
+  ): Promise<Buffer> {
     const invoices = await this.prisma.invoice.findMany({
       where: this.listFilter(filters),
       include: { student: { select: studentSummarySelect } },
       orderBy: newestFirst,
     });
+    observer?.fetched(invoices.length);
     const report = createInvoiceReport(
       invoices.map((invoice) => toInvoiceResponse(invoice)),
       filters,
     );
+    observer?.prepared();
     return format === 'xlsx'
       ? buildInvoiceXlsx(report)
       : buildInvoicePdf(report);

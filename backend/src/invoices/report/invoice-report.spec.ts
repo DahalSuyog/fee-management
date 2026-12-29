@@ -166,6 +166,19 @@ describe('invoice report', () => {
 
     afterAll(() => app.close());
 
+    it('reports the fetched count before preparation for the PDF benchmark', async () => {
+      const events: string[] = [];
+      const pdf = await app.get(InvoicesService).createReport(
+        { format: 'pdf', search: 'PDFT-000' },
+        {
+          fetched: (count) => events.push(`fetched ${count}`),
+          prepared: () => events.push('prepared'),
+        },
+      );
+      expect(events).toEqual(['fetched 1', 'prepared']);
+      expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+    });
+
     it.each([
       [
         'xlsx',
