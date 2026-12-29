@@ -1,52 +1,223 @@
 body {
+  --accent: #1d4ed8;
+  --line: #cbd5e1;
+  --gutter: clamp(10px, 1.4vw, 20px);
   margin: 0;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   font:
     14px system-ui,
     sans-serif;
 }
-header,
+
+/* Keep the toolbar styles outside pdfme's own controls. */
+body > header,
 #placeholders {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid #cbd5e1;
+  padding: 10px var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: white;
+  color: #1e293b;
 }
+
+body > header > :is(button, select),
+#dialog button {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  color: #334155;
+  box-shadow: 0 1px 2px #0f172a0d;
+  font:
+    600 13px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+body > header > select {
+  padding-inline: 9px;
+  font-weight: 500;
+}
+
+#report {
+  font-weight: 650;
+  background-color: #f8fafc;
+}
+
+body > header > :is(button, select):hover,
+#dialog button:hover {
+  border-color: #93b4fa;
+  background-color: #eff6ff;
+  color: var(--accent);
+}
+
+#save {
+  padding-inline: 22px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+#save:hover {
+  background: #1e40af;
+}
+
+#preview {
+  border-color: #b3cafa;
+  color: var(--accent);
+}
+
+body > header > :focus-visible,
+#placeholders button:focus-visible,
+#dialog button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#status:not(:empty) {
+  flex: 1 1 12rem;
+  max-height: 4.5em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#status.error {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
 #placeholders {
-  gap: 4px;
-  padding-block: 4px;
+  gap: 6px;
+  max-height: 23vh;
+  overflow-y: auto;
+  scroll-padding: 6px;
+  background: #f8fafc;
   font-size: 12px;
 }
-#placeholders b {
-  margin-left: 8px;
+
+#placeholders:empty {
+  display: none;
 }
+
+#placeholders b {
+  margin-right: 2px;
+}
+
+#placeholders b:not(:first-child) {
+  margin-left: 6px;
+}
+
+/* Each heading and its fields are siblings, including when they wrap. */
 #placeholders button {
+  --ink: #1e40af;
+  --tint: #eff6ff;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, white);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--tint);
   font:
     12px ui-monospace,
     monospace;
+  overflow-wrap: anywhere;
+  cursor: copy;
 }
-#status.error {
-  color: #b91c1c;
+
+#placeholders b:not(:first-child) ~ button {
+  --ink: #0f655d;
+  --tint: #ecfdf8;
 }
-main {
+
+#placeholders b:last-of-type ~ button {
+  --ink: #6835a5;
+  --tint: #f5f3ff;
+}
+
+#placeholders button:hover,
+#placeholders button:active {
+  background: var(--ink);
+  color: white;
+}
+
+#designer {
   flex: 1;
   min-height: 0;
+  background: #e8edf4;
 }
-dialog {
-  width: 90vw;
-  height: 90vh;
-  padding: 8px;
+
+#dialog {
+  box-sizing: border-box;
+  width: 94vw;
+  height: 94vh;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px #0206174d;
 }
-dialog[open] {
+
+#dialog[open] {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
-iframe {
+
+#dialog::backdrop {
+  background: #0f172a99;
+}
+
+#dialog form {
+  padding: 10px var(--gutter);
+  text-align: right;
+}
+
+#pdf {
   flex: 1;
+  min-height: 0;
   border: 0;
+  background: #e8edf4;
+}
+
+@media (max-width: 660px) {
+  body > header {
+    gap: 6px;
+  }
+
+  body > header > :is(button, select) {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+  }
+
+  #report,
+  #part {
+    flex-basis: 44%;
+    min-width: 0;
+  }
+
+  #status:not(:empty) {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body > header > :is(button, select),
+  #placeholders button,
+  #dialog button {
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      color 120ms;
+  }
 }
